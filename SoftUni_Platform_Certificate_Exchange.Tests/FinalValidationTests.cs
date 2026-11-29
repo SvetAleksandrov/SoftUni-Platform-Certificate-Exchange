@@ -168,10 +168,10 @@ public class FinalValidationTests
             var password = TemporaryPasswordGenerator.Generate();
 
             Assert.Equal(20, password.Length);
-            Assert.True(password.Any(char.IsUpper));
-            Assert.True(password.Any(char.IsLower));
-            Assert.True(password.Any(char.IsDigit));
-            Assert.True(password.Any(c => symbols.Contains(c)));
+            Assert.Contains(password, char.IsUpper);
+            Assert.Contains(password, char.IsLower);
+            Assert.Contains(password, char.IsDigit);
+            Assert.Contains(password, c => symbols.Contains(c));
         }
     }
 

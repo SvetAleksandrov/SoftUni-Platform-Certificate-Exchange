@@ -21,6 +21,49 @@ jobs:
         run: dotnet restore "SoftUni Platform Certificate Exchange.sln"
       - name: Execute xUnit and collect coverage
         run: dotnet test "SoftUni Platform Certificate Exchange.sln" --no-restore --configuration Release --collect:"XPlat Code Coverage" --results-directory "./TestResults" --logger "trx;LogFileName=tests.trx"
+      - name: Summarize code coverage
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          reports = glob.glob("TestResults/**/coverage.cobertura.xml", recursive=True)
+          if not reports:
+              print("Coverage not available (tests may have failed).")
+          else:
+              root = ET.parse(reports[0]).getroot()
+              print("OVERALL COVERAGE: lines {:.2f}%, branches {:.2f}%".format(
+                  float(root.get("line-rate", 0))*100,
+                  float(root.get("branch-rate", 0))*100))
+
+              # Групираме по source файл и номер на ред (без двойно броене).
+              by_file = {}
+              for cls in root.findall(".//package/classes/class"):
+                  name = cls.get("filename", "").replace("\\\\", "/")
+                  lines = by_file.setdefault(name, {})
+                  for line in cls.findall("./lines/line"):
+                      n = int(line.attrib["number"])
+                      lines[n] = max(lines.get(n, 0), int(line.get("hits", 0)))
+
+              def ratio(paths):
+                  lines = [hits for name in paths for hits in by_file[name].values()]
+                  return (sum(hits > 0 for hits in lines), len(lines))
+
+              business = [name for name in by_file
+                          if name.endswith(".cs") and
+                          not name.startswith("Migrations/") and
+                          "/Migrations/" not in name]
+              services = [name for name in business
+                          if "Services/" in name or "Helpers/" in name]
+              for label, paths in (("C# WITHOUT MIGRATIONS", business),
+                                   ("SERVICES AND HELPERS", services)):
+                  covered, total = ratio(paths)
+                  print("{}: {:.2f}% ({}/{})".format(
+                      label, 100*covered/total if total else 0,
+                      covered, total))
+          PY
       - name: Store test results and coverage
         if: always()
         uses: actions/upload-artifact@v4
