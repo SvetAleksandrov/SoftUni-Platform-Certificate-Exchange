@@ -183,11 +183,45 @@ public sealed class TenantIsolationWebFactory
             new Organization { Id = 2, Name = "Beta Ltd", IsActive = true },
             new Organization { Id = 3, Name = "Inactive Ltd", IsActive = false });
 
+        // Реални Identity роли, за да проверяваме и UserManager.
+        var adminRole = new IdentityRole("Admin")
+        {
+            NormalizedName = "ADMIN"
+        };
+        var clientRole = new IdentityRole("Client")
+        {
+            NormalizedName = "CLIENT"
+        };
+        db.Roles.AddRange(adminRole, clientRole);
+
         db.Users.AddRange(
             TestUser("client-a", 1),
             TestUser("client-b", 2),
             TestUser("client-inactive", 3),
+            TestUser("client-free", 1),
+            TestUser("client-no-org", null),
+            TestUser("client-change", 1, mustChangePassword: true),
+            TestUser("unassigned", null),
             TestUser("admin", null));
+
+        // Ролевите записи са необходими на UserManager.IsInRoleAsync.
+        foreach (var id in new[]
+        {
+            "client-a", "client-b", "client-inactive",
+            "client-free", "client-no-org", "client-change"
+        })
+        {
+            db.UserRoles.Add(new IdentityUserRole<string>
+            {
+                UserId = id,
+                RoleId = clientRole.Id
+            });
+        }
+        db.UserRoles.Add(new IdentityUserRole<string>
+        {
+            UserId = "admin",
+            RoleId = adminRole.Id
+        });
 
         db.CertificateSubmissions.AddRange(
             new CertificateSubmission
@@ -210,17 +244,26 @@ public sealed class TenantIsolationWebFactory
         db.SaveChanges();
     }
 
-    private static ApplicationUser TestUser(string id, int? organizationId)
+    private static ApplicationUser TestUser(
+        string id, int? organizationId, bool mustChangePassword = false)
     {
-        return new ApplicationUser
+        var user = new ApplicationUser
         {
             Id = id,
             UserName = id,
             NormalizedUserName = id.ToUpperInvariant(),
             Email = $"{id}@example.test",
+            NormalizedEmail = $"{id}@example.test".ToUpperInvariant(),
+            EmailConfirmed = true,
             OrganizationId = organizationId,
+            MustChangePassword = mustChangePassword,
             SecurityStamp = Guid.NewGuid().ToString("N")
         };
+
+        // Позволява да тестваме реалната проверка на пароли.
+        user.PasswordHash = new PasswordHasher<ApplicationUser>()
+            .HashPassword(user, "StrongPassword123!");
+        return user;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -285,7 +328,12 @@ public sealed class TenantTestAuthenticationHandler
         }
 
         var userId = values.ToString();
-        var role = userId == "admin" ? "Admin" : "Client";
+        var role = userId switch
+        {
+            "admin" => "Admin",
+            "unassigned" => "Unassigned",
+            _ => "Client"
+        };
 
         var identity = new ClaimsIdentity(
             new[]

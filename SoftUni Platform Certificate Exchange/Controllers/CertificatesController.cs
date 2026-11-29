@@ -613,7 +613,7 @@ public class CertificatesController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Review(
-        int id, CertificateReviewViewModel model)
+        [FromRoute] int id, CertificateReviewViewModel model)
     {
         // Проверяваме дали ID в URL и формуляра съвпадат
         if (id != model.CertificateSubmissionId)

@@ -400,7 +400,7 @@ public class UsersController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(
-        string id, UserEditViewModel model)
+        [FromRoute] string id, UserEditViewModel model)
     {
         if (id != model.Id)
             return BadRequest();

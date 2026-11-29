@@ -1,0 +1,30 @@
+name: .NET automated tests and coverage
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Install .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore solution
+        run: dotnet restore "SoftUni Platform Certificate Exchange.sln"
+      - name: Execute xUnit and collect coverage
+        run: dotnet test "SoftUni Platform Certificate Exchange.sln" --no-restore --configuration Release --collect:"XPlat Code Coverage" --results-directory "./TestResults" --logger "trx;LogFileName=tests.trx"
+      - name: Store test results and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-and-coverage
+          path: TestResults/
+          if-no-files-found: warn

@@ -248,7 +248,7 @@ public class OrganizationsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(
-        int id, OrganizationEditViewModel model)
+        [FromRoute] int id, OrganizationEditViewModel model)
     {
         // Проверяваме дали URL и формулярът сочат един запис
         if (id != model.Id)
