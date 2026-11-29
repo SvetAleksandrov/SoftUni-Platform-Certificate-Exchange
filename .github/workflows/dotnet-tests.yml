@@ -41,7 +41,7 @@ jobs:
               # Групираме по source файл и номер на ред (без двойно броене).
               by_file = {}
               for cls in root.findall(".//package/classes/class"):
-                  name = cls.get("filename", "").replace("\\\\", "/")
+                  name = cls.get("filename", "").replace("\\", "/")
                   lines = by_file.setdefault(name, {})
                   for line in cls.findall("./lines/line"):
                       n = int(line.attrib["number"])
