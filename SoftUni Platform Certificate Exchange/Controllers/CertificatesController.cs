@@ -692,14 +692,15 @@ public class CertificatesController : Controller
             CreatedAtUtc = DateTime.UtcNow
         };
 
+        // Добавяме Audit събитието към базата
         _context.CertificateAuditEvents.Add(auditEvent);
 
-        // Записваме статуса, решението и историята заедно
-        await _context.SaveChangesAsync();
-        // Променяме бизнес статуса според решението на Admin
-
+        // Определяме новия статус според решението на Admin
         certificate.Status = _reviewRules.GetResultingStatus(
             model.Decision!.Value);
+
+        // Записваме решението, новия статус и Audit историята заедно
+        await _context.SaveChangesAsync();
 
         // Връщаме потребителя към детайлите на сертификата
         return RedirectToAction(
