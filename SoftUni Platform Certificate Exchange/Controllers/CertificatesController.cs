@@ -696,6 +696,10 @@ public class CertificatesController : Controller
 
         // Записваме статуса, решението и историята заедно
         await _context.SaveChangesAsync();
+        // Променяме бизнес статуса според решението на Admin
+
+        certificate.Status = _reviewRules.GetResultingStatus(
+            model.Decision!.Value);
 
         // Връщаме потребителя към детайлите на сертификата
         return RedirectToAction(
@@ -838,7 +842,8 @@ public class CertificatesController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(
-        int id, CertificateEditViewModel model)
+        [FromRoute] int id, 
+        CertificateEditViewModel model)
     {
         // Проверяваме дали ID съвпадат
         if (id != model.Id)
