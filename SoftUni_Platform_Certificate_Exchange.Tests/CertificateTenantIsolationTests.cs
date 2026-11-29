@@ -231,9 +231,8 @@ public sealed class TenantIsolationWebFactory
         builder.ConfigureTestServices(services =>
         {
             // Заменяме SQL Server с временна SQLite база.
+            // В EF Core 8 това е достатъчно, за да заменим SQL Server.
             services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-            services.RemoveAll<
-                IDbContextOptionsConfiguration<ApplicationDbContext>>();
 
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlite(_connection));
@@ -241,17 +240,17 @@ public sealed class TenantIsolationWebFactory
             // Подменяме само удостоверяването за тестовия сървър.
             services.AddAuthentication(options =>
             {
-                options.DefaultScheme = TenantTestAuthenticationHandler.Scheme;
+                options.DefaultScheme = TenantTestAuthenticationHandler.TestSchemeName;
                 options.DefaultAuthenticateScheme =
-                    TenantTestAuthenticationHandler.Scheme;
+                    TenantTestAuthenticationHandler.TestSchemeName;
                 options.DefaultChallengeScheme =
-                    TenantTestAuthenticationHandler.Scheme;
+                    TenantTestAuthenticationHandler.TestSchemeName;
                 options.DefaultForbidScheme =
-                    TenantTestAuthenticationHandler.Scheme;
+                    TenantTestAuthenticationHandler.TestSchemeName;
             })
             .AddScheme<AuthenticationSchemeOptions,
                 TenantTestAuthenticationHandler>(
-                    TenantTestAuthenticationHandler.Scheme, _ => { });
+                    TenantTestAuthenticationHandler.TestSchemeName, _ => { });
         });
     }
 
@@ -268,7 +267,7 @@ public sealed class TenantIsolationWebFactory
 public sealed class TenantTestAuthenticationHandler
     : AuthenticationHandler<AuthenticationSchemeOptions>
 {
-    public const string Scheme = "TenantIsolationTest";
+    public const string TestSchemeName = "TenantIsolationTest";
 
     public TenantTestAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -295,10 +294,10 @@ public sealed class TenantTestAuthenticationHandler
                 new Claim(ClaimTypes.Name, userId),
                 new Claim(ClaimTypes.Role, role)
             },
-            Scheme);
+            TestSchemeName);
 
         var ticket = new AuthenticationTicket(
-            new ClaimsPrincipal(identity), Scheme);
+            new ClaimsPrincipal(identity), TestSchemeName);
 
         return Task.FromResult(AuthenticateResult.Success(ticket));
     }
