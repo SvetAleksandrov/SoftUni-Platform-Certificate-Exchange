@@ -1,0 +1,27 @@
+name: SQL Server integration and concurrency tests
+
+# Тестовете изискват Docker/SQL Server и се пускат отделно
+# от бързия xUnit пакет.
+on:
+  workflow_dispatch:
+
+jobs:
+  sqlserver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Check Docker availability
+        run: docker info
+      - name: Execute real SQL Server tests
+        run: dotnet test "SecureCertPortal.SqlServer.Tests/SecureCertPortal.SqlServer.Tests.csproj" --configuration Release --logger "trx;LogFileName=sqlserver.trx" --results-directory "./SqlTestResults"
+      - name: Upload SQL test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sqlserver-results
+          path: SqlTestResults/
+          if-no-files-found: warn

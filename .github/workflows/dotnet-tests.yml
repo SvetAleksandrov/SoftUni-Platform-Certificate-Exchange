@@ -20,7 +20,7 @@ jobs:
       - name: Restore solution
         run: dotnet restore "SoftUni Platform Certificate Exchange.sln"
       - name: Execute xUnit and collect coverage
-        run: dotnet test "SoftUni Platform Certificate Exchange.sln" --no-restore --configuration Release --collect:"XPlat Code Coverage" --results-directory "./TestResults" --logger "trx;LogFileName=tests.trx"
+        run: dotnet test "SoftUni_Platform_Certificate_Exchange.Tests/SoftUni_Platform_Certificate_Exchange.Tests.csproj" --no-restore --configuration Release --collect:"XPlat Code Coverage" --results-directory "./TestResults" --logger "trx;LogFileName=tests.trx"
       - name: Summarize code coverage
         if: always()
         shell: bash
