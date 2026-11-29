@@ -531,9 +531,30 @@ public class CertificatesController : Controller
             // Съхраняваме реалния файл извън публичната директория
             await System.IO.File.WriteAllBytesAsync(filePath, fileBytes);
 
-            // Записваме метаданните в SQL Server
+
+            // Записваме сертификата
             _context.CertificateSubmissions.Add(certificate);
+
+            // Създаваме Audit запис за качването
+            var auditEvent = new CertificateAuditEvent
+            {
+                // EF Core автоматично ще попълни CertificateSubmissionId
+                CertificateSubmission = certificate,
+
+                OrganizationId = certificate.OrganizationId,
+                TargetHostname = certificate.TargetHostname,
+                PerformedByUserId = userId,
+                EventType = CertificateAuditEventType.Submitted,
+                Details = "Certificate submitted.",
+                CreatedAtUtc = DateTime.UtcNow
+            };
+
+            // Добавяме събитието към историята
+            _context.CertificateAuditEvents.Add(auditEvent);
+
+            // Записваме сертификата и Audit събитието заедно
             await _context.SaveChangesAsync();
+
         }
         catch
         {
