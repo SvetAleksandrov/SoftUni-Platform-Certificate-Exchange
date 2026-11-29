@@ -650,20 +650,37 @@ public class CertificatesController : Controller
             ReviewedAtUtc = DateTime.UtcNow
         };
 
-        // Прилагаме бизнес правилата за новия статус
-        certificate.Status = _reviewRules.GetResultingStatus(
-            model.Decision!.Value);
 
         // Добавяме решението в базата
         _context.CertificateReviews.Add(review);
 
-        // Записваме решението и новия статус в SQL Server
+        // Записваме история на одобрението или отказа
+        var auditEvent = new CertificateAuditEvent
+        {
+            CertificateSubmissionId = certificate.Id,
+            OrganizationId = certificate.OrganizationId,
+            TargetHostname = certificate.TargetHostname,
+            PerformedByUserId = userId,
+
+            EventType = model.Decision!.Value ==
+                CertificateReviewDecision.Approved
+                    ? CertificateAuditEventType.Approved
+                    : CertificateAuditEventType.Rejected,
+
+            Details = model.Comment?.Trim(),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        _context.CertificateAuditEvents.Add(auditEvent);
+
+        // Записваме статуса, решението и историята заедно
         await _context.SaveChangesAsync();
 
-        // Отваряме актуализираните детайли на сертификата
+        // Връщаме потребителя към детайлите на сертификата
         return RedirectToAction(
             nameof(Details),
             new { id = certificate.Id });
+
     }
 
     // GET: /Certificates/Download/1
