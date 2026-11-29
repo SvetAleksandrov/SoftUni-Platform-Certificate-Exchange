@@ -19,6 +19,8 @@ jobs:
           dotnet-version: 8.0.x
       - name: Restore solution
         run: dotnet restore "SoftUni Platform Certificate Exchange.sln"
+      - name: Compile SQL Server integration tests (no Docker required)
+        run: dotnet build "SecureCertPortal.SqlServer.Tests/SecureCertPortal.SqlServer.Tests.csproj" --configuration Release --no-restore
       - name: Execute xUnit and collect coverage
         run: dotnet test "SoftUni_Platform_Certificate_Exchange.Tests/SoftUni_Platform_Certificate_Exchange.Tests.csproj" --no-restore --configuration Release --collect:"XPlat Code Coverage" --results-directory "./TestResults" --logger "trx;LogFileName=tests.trx"
       - name: Summarize code coverage
