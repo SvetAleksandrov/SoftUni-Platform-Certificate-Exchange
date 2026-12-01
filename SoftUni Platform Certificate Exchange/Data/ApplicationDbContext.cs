@@ -37,6 +37,22 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         // Запазваме стандартните настройки на ASP.NET Identity
         base.OnModelCreating(builder);
 
+        // SQL Server: автоматично генериран rowversion.
+        // SQLite тестовете пазят стойността като concurrency token.
+        if (Database.IsSqlite())
+        {
+            builder.Entity<Organization>().Property(o => o.RowVersion)
+                .IsConcurrencyToken().ValueGeneratedNever();
+
+            builder.Entity<CertificateSubmission>().Property(c => c.RowVersion)
+                .IsConcurrencyToken().ValueGeneratedNever();
+        }
+        else
+        {
+            builder.Entity<Organization>().Property(o => o.RowVersion).IsRowVersion();
+            builder.Entity<CertificateSubmission>().Property(c => c.RowVersion).IsRowVersion();
+        }
+
         // Запазваме историята и при изтриване на сертификат
         builder.Entity<CertificateAuditEvent>()
             .HasOne(e => e.CertificateSubmission)
