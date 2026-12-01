@@ -862,6 +862,7 @@ public class CertificatesController : Controller
         var model = new CertificateEditViewModel
         {
             Id = certificate.Id,
+            RowVersion = certificate.RowVersion,
             Description = certificate.Description
         };
 
@@ -878,6 +879,10 @@ public class CertificatesController : Controller
         // Проверяваме дали ID съвпадат
         if (id != model.Id)
             return BadRequest();
+
+        // Изискваме версията от първоначалната форма.
+        if (model.RowVersion is not { Length: 8 })
+            return BadRequest("Invalid or missing record version.");
 
         // Зареждаме разрешения за редакция сертификат
         var certificate = await FindEditableCertificateAsync(id);
@@ -902,14 +907,25 @@ public class CertificatesController : Controller
             return View(model);
         }
 
+        // Версията от формата става оригиналната EF concurrency стойност.
+        _context.Entry(certificate).Property(c => c.RowVersion)
+            .OriginalValue = model.RowVersion;
+
         // Променяме само разрешеното поле
         certificate.Description =
             string.IsNullOrWhiteSpace(model.Description)
                 ? null
                 : model.Description.Trim();
 
-        // EF Core изпълнява UPDATE в SQL Server
-        await _context.SaveChangesAsync();
+        // HTTP 409, ако някой е редактирал или одобрил записа междувременно.
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("Certificate was changed or reviewed. Reload the page and try again.");
+        }
 
         // Връщаме се към детайлите
         return RedirectToAction(nameof(Details), new { id });
