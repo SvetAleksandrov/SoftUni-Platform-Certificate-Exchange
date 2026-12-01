@@ -3,6 +3,14 @@ name: SQL Server integration and concurrency tests
 # Тестовете изискват Docker/SQL Server и се пускат отделно
 # от бързия xUnit пакет.
 on:
+  push:
+    branches: [master]
+    paths:
+      - "SoftUni Platform Certificate Exchange/Controllers/CertificatesController.cs"
+      - "SoftUni Platform Certificate Exchange/Data/**"
+      - "SoftUni Platform Certificate Exchange/Migrations/**"
+      - "SecureCertPortal.SqlServer.Tests/**"
+      - ".github/workflows/sqlserver-integration-tests.yml"
   workflow_dispatch:
 
 jobs:
