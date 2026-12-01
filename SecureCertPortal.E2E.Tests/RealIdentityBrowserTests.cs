@@ -187,7 +187,11 @@ public sealed class RealIdentityBrowserTests
 
         await EnterCredentialsAsync(test,
             RealIdentityWebFactory.ClientEmail, RealIdentityWebFactory.Password);
-        await test.Page.WaitForURLAsync("**/Certificates?hostnameSearch=identity.alpha.test");
+        // ClickAsync изчаква навигацията. Проверяваме действителния
+        // адрес, вместо да чакаме точно съвпадение на URL glob шаблон.
+        Assert.Contains("/Certificates", test.Page.Url);
+        Assert.Contains("hostnameSearch=identity.alpha.test",
+            Uri.UnescapeDataString(test.Page.Url));
 
         Assert.True(await HasIdentityCookieAsync(test.Page));
         Assert.Contains("identity.alpha.test",
