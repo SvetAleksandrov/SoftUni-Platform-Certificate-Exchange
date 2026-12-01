@@ -39,7 +39,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         // SQL Server: автоматично генериран rowversion.
         // SQLite тестовете пазят стойността като concurrency token.
-        if (Database.IsSqlite())
+        if (Database.ProviderName?.Contains(
+                "Sqlite", StringComparison.OrdinalIgnoreCase) == true)
         {
             builder.Entity<Organization>().Property(o => o.RowVersion)
                 .IsConcurrencyToken().ValueGeneratedNever();
