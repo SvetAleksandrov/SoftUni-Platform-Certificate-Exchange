@@ -39,12 +39,26 @@ dotnet test ".\SecureCertPortal.SqlServer.Tests\SecureCertPortal.SqlServer.Tests
 
 Контейнерите са временни и **не използват реалната SQL Server база**. Проверяват EF Core MigrateAsync, ограниченията, единствен Review, запазването на Audit и rollback.
 
-Concurrency тестът доказва уникалността на Review запис при конкурентни INSERT-и на DB ниво. Той **не доказва**, че паралелните HTTP POST към Review са атомарни — за това е нужен допълнителен сценарий с два администратора срещу един SQL Server backend.
+Освен DB-level unique Review проверката вече има HTTP тестове с два конкурентни Admin (Approve/Reject и двойно Approve), както и проверки за остарели форми на Organizations и Certificates чрез реален SQL Server `rowversion`. При конфликт приложението връща HTTP 409 и не презаписва данните.
 
 ## 4. GitHub Actions
 
 - `.github/workflows/dotnet-tests.yml`: основен xUnit пакет (автоматично)
 - `.github/workflows/e2e-browser-tests.yml`: Playwright (автоматично)
-- `.github/workflows/sqlserver-integration-tests.yml`: SQL Server (ръчно от Actions → Run workflow)
+- `.github/workflows/sqlserver-integration-tests.yml`: SQL Server (автоматично при промяна на релевантния код или ръчно от Actions → Run workflow)
 
 При локални проблеми изпрати целия failing test и stack trace. Не приемаме резултат за успешен, преди да се изпълни.
+
+## 5. EF Core RowVersion migration
+
+След `Git → Pull` изпълни миграцията върху локалната **development** база (не за production):
+
+```powershell
+dotnet ef database update --project ".\\SoftUni Platform Certificate Exchange\\SoftUni Platform Certificate Exchange.csproj"
+```
+
+Алтернатива във Visual Studio: **Tools → NuGet Package Manager → Package Manager Console → Update-Database** с избран уеб проект.
+
+Миграцията `AddOptimisticConcurrencyRowVersion` добавя SQL Server `rowversion` колони към `Organizations` и `CertificateSubmissions`. И двете Edit форми ги изпращат като hidden Base64 стойности. Остарялата версия се отхвърля с HTTP 409 вместо да презаписва чужди промени.
+
+**Не е нужен Docker локално**: SQL Server Testcontainers тестовете могат да се изпълнят в GitHub Actions.
