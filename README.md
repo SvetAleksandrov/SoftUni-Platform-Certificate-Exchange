@@ -1,276 +1,460 @@
+
 # SecureCert Portal
 
-**SecureCert Portal is my response to a real business problem in the organization where I work.** As part of our day-to-day operations, we need to obtain public SSL/TLS certificates from clients so that they can be checked, tracked, and used in the configuration of internal business systems. I am working on a more structured way to handle this process instead of relying on emails, attachments, and manual follow-ups.
+## 1. Project Overview
 
-The goal is to give clients a dedicated place to submit certificates and give our internal teams a clear view of **which organization submitted which certificate, for what hostname, when it was received, and what decision was made**. This should make the exchange more consistent, traceable, and easier to manage as the service grows.
+SecureCert Portal is a web-based application designed to centralize and streamline the exchange, validation, review, and management of public SSL/TLS certificates between organizations.
 
-**The same business problem became the foundation of my SoftUni ASP.NET Fundamentals coursework project (September 2026).** The current repository contains the first working version developed within the course's scope. It implements the core organization, user, certificate submission, validation, and review workflows, but **does not yet contain every integration required for deployment in our corporate environment**.
+The application was developed as part of the SoftUni ASP.NET Fundamentals and ASP.NET Advanced educational program, addressing a real-world business requirement.
 
-> **Implementation status:** Core portal functionality is implemented as a coursework version. Integration with the corporate **Active Directory (AD)**, **automatic registration emails through the corporate mail gateway**, and **possible support for additional certificate file types** are planned enhancements, not features available in the current version.
+The primary objective is to replace fragmented certificate exchange processes with a structured, traceable, and controlled digital workflow.
 
-## 1. Business workflow
+## 2. Business Context
 
-1. A visitor opens the public Welcome page and can sign in; public self-registration is not available.
-2. An **Admin** creates a client organization and one or more associated **Client** accounts.
-3. The portal generates a temporary password for each new Client account. The Admin receives it once and must deliver it to the intended user through an appropriate secure channel.
-4. On first sign-in, the Client must change the temporary password before accessing protected application features.
-5. The Client uploads a public certificate and specifies the target hostname.
-6. The application performs technical validation and records the submission.
-7. An Admin reviews the submission and either approves or rejects it, with a review comment when rejecting.
-8. Authorized users can view status, inspect metadata, and download the public certificate.
+Organizations frequently exchange public SSL/TLS certificates to establish and maintain secure communication between their information systems.
 
-## 2. Technologies
+Traditional certificate exchange processes often rely on:
+
+- Email communication
+- Manual certificate validation
+- Shared folders
+- Spreadsheets
+- Manual tracking of certificate expiration dates
+- Limited visibility into certificate review and approval history
+
+These approaches introduce operational complexity and increase the risk of human error.
+
+SecureCert Portal provides a centralized platform where authorized users can submit certificates and administrators can manage their validation, review, and lifecycle.
+
+## 3. Project Objectives
+
+- Centralize public certificate exchange.
+- Reduce manual operational activities.
+- Improve certificate lifecycle visibility.
+- Enforce organization-level data isolation.
+- Provide structured certificate review processes.
+- Maintain an auditable history of business activities.
+- Improve application reliability through automated testing.
+- Establish a foundation for future enterprise integrations.
+
+## 4. Technology Stack
 
 | Component | Technology |
-| --- | --- |
-| Application framework | ASP.NET Core MVC, .NET 8 |
-| Language | C# |
-| Views and UI | Razor Views, Bootstrap, HTML, CSS, JavaScript |
+|---|---|
+| Framework | ASP.NET Core MVC |
+| Runtime | .NET 8 |
+| Programming Language | C# |
+| Database | Microsoft SQL Server |
+| ORM | Entity Framework Core |
 | Authentication | ASP.NET Core Identity |
-| Authorization | Admin and Client roles |
-| Data access | Entity Framework Core 8 |
-| Database | Microsoft SQL Server / SQL Server LocalDB |
-| Certificate parsing | .NET X.509 certificate APIs |
-| Development IDE | Visual Studio 2022 |
-| Automated testing | xUnit, ASP.NET Core integration tests, Playwright, SQL Server Testcontainers |
-| CI | GitHub Actions (separate xUnit, browser, and real SQL Server workflows) |
+| Frontend | Razor Views |
+| UI Framework | Bootstrap |
+| Client-side Logic | JavaScript |
+| Automated Testing | xUnit and Browser Tests |
+| Version Control | Git |
+| Repository | GitHub |
+| Continuous Integration | GitHub Actions |
+| Development Environment | Visual Studio |
 
-## 3. Main features
+## 5. User Roles
 
-### Public pages
+### Administrator
 
-- Welcome page explaining the submission and review process.
-- Login for administrator-created accounts.
-- Security & Privacy guidance accessible from the footer.
+Administrators are responsible for managing the platform and reviewing submitted certificates.
 
-### Admin
+Main capabilities:
 
-- Create, view, edit, and manage organizations.
-- View the users assigned to a specific organization.
-- Create Client accounts with an automatically generated temporary password.
-- View, edit, and conditionally delete Client accounts. Accounts with submission, review, or audit history cannot be deleted; users with audit history cannot be moved to another organization.
-- View certificate submissions from all organizations.
-- Review submissions and record approval/rejection decisions.
-- View dashboard statistics and recent certificate submissions.
+- Create and manage organizations.
+- Create and manage client users.
+- Associate users with organizations.
+- Access submitted certificates across organizations.
+- Review certificate submissions.
+- Manage certificate review decisions.
+- Access certificate audit information.
+- Search, filter, sort, and organize administrative data.
 
-### Client
+### Client User
 
-- Sign in and complete mandatory initial password change.
-- View certificates belonging **only to the Client's assigned active organization**.
-- Upload and track certificate submissions for that organization.
-- Edit the description or delete an eligible unreviewed submission.
-- Download public certificates that the Client is authorized to access.
-- View an organization-scoped dashboard.
+Client users represent registered organizations.
 
-### Tables and navigation
+Main capabilities:
 
-- Per-column search and filtering for Organizations, Users, and Certificates.
-- Sortable table headings and selectable grouping.
-- Live filtering through JavaScript requests without full-page reloads.
-- Certificate date filters for **Valid From**, **Valid To**, and **Submitted At**.
-- Responsive navigation, a professional operations workspace, and adaptive certificate/user/organization lists (cards on narrow screens).
+- Authenticate using an assigned account.
+- Change their temporary password during initial onboarding.
+- Submit public SSL/TLS certificates.
+- Access permitted certificate information.
+- Track certificate submission and review status.
+- Access data associated with their own organization, subject to authorization rules.
 
-## 4. User roles and data isolation
+Client users cannot access administrative functionality or unauthorized organizational data.
 
-| Operation | Admin | Client |
-| --- | --- | --- |
-| Manage organizations | Yes | No |
-| Create and manage Client accounts | Yes | No |
-| View organization certificates | All organizations | Assigned organization only |
-| Upload a public certificate | Yes | Assigned organization only |
-| Review / approve / reject | Yes | No |
-| Download an authorized certificate | Yes | Yes |
+## 6. Core Business Modules
 
-Organization isolation is enforced in controller/database queries, not just by hiding buttons in the UI. A Client cannot choose another organization's ID to gain access to its submissions.
+### 6.1. Organization Management
 
-## 5. Data model
+Provides centralized administration of registered organizations.
 
-The primary domain entities are:
+Features include:
 
-- **Organization** — name, registration number, active status.
-- **ApplicationUser** — Identity user with first name, last name, contact information, department, job title, optional `OrganizationId`, and `MustChangePassword`.
-- **CertificateSubmission** — organization, uploader, hostname, file reference, extracted certificate metadata, timestamps, and status.
-- **CertificateReview** — certificate submission, reviewer, decision, comment, and review timestamp.
-- **CertificateAuditEvent** — an append-only business event for submission, approval, or rejection, including organization, hostname, actor ID, and timestamp. This history can remain when an unreviewed submission has been removed.
+- Organization creation and editing
+- Organization status management
+- User association
+- Search and filtering
+- Sorting and grouping
+- Structured administrative views
 
-`Organization` and `CertificateSubmission` use SQL Server `rowversion` concurrency tokens. An edit form with a stale version is rejected with HTTP 409 instead of silently overwriting a newer edit.
+### 6.2. User Management
 
-Relationships include an organization-to-users association and an organization-to-certificate-submissions association. A certificate submission can have at most one review record (enforced by a unique index).
+Provides controlled administration of application users.
 
-The application also uses the standard ASP.NET Core Identity tables for users, roles, and related authentication data.
+Features include:
 
-### Certificate statuses
+- Administrator-managed user onboarding
+- Organization assignment
+- Randomly generated temporary passwords
+- Mandatory initial password change
+- Role-based access
+- User profile management
+- Search and filtering
 
-`Draft`, `Submitted`, `UnderReview`, `Approved`, `Rejected`.
+### 6.3. Certificate Management
 
-Uploaded certificates are initially recorded as `Submitted`. The review workflow records an `Approved` or `Rejected` result; not every defined status necessarily has a separate UI transition.
+Provides a structured process for exchanging and managing public SSL/TLS certificates.
 
-## 6. Certificate validation and storage
+Features include:
 
-Accepted public certificate file extensions:
+- Certificate file submission
+- X.509 certificate processing and validation
+- Certificate metadata extraction
+- Hostname information
+- Certificate validity period
+- Submission date tracking
+- Certificate status management
+- Search, filtering, and sorting
 
-- `.cer`
-- `.crt`
-- `.pem`
+The application is intended for public certificate exchange and does not provide private key management.
 
-Maximum upload size: **256 KB**.
+### 6.4. Certificate Review
 
-The current validation service checks supported file format, parseability as a public X.509 certificate, certificate validity dates, the match between the certificate and requested hostname, and server-authentication usage when the relevant extension is present. It extracts metadata such as subject, issuer, thumbprint, and validity dates.
+Provides administrators with a controlled certificate review process.
 
-**Important limitations:**
+Features include:
 
-- The application does **not** perform full certificate-chain trust verification.
-- It does **not** perform CRL/OCSP certificate-revocation checking.
-- A successful upload or an Admin approval is **not** proof that a certificate is trusted by browsers or operating systems.
-- Private-key files and certificate packages containing private keys must **never** be submitted. The upload workflow is intended for public certificates only.
+- Review of submitted certificates
+- Certificate validation information
+- Administrative review decisions
+- Certificate status updates
+- Review history
 
-Uploaded files are stored **outside `wwwroot`**, under the running Windows account's local application data directory:
+### 6.5. Certificate Audit
+
+Provides traceability for relevant certificate-related business activities.
+
+The audit functionality supports operational transparency, accountability, and historical review.
+
+### 6.6. Dashboard and User Interface
+
+The application provides role-oriented navigation and dashboards.
+
+The user interface includes:
+
+- Responsive layouts
+- Structured management screens
+- Search and filtering capabilities
+- Column-based sorting
+- Grouping and pagination where applicable
+- Responsive tables and cards
+- Consistent application navigation
+
+## 7. Business Workflow
+
+1. An administrator registers an organization.
+2. The administrator creates an authorized client user.
+3. The client user receives initial access credentials through an approved communication process.
+4. The client user authenticates and changes the temporary password.
+5. The client user submits a public SSL/TLS certificate.
+6. The application processes and validates the certificate information.
+7. An administrator reviews the submission.
+8. The review decision and certificate status are recorded.
+9. Relevant certificate activities are available through audit functionality.
+10. The client user can track the permitted certificate information.
+
+Certificate deployment to external infrastructure is outside the automated scope of the current application.
+
+## 8. Application Architecture
+
+SecureCert Portal follows the ASP.NET Core MVC architectural pattern, supported by Entity Framework Core and ASP.NET Core Identity.
 
 ```text
-%LOCALAPPDATA%\SecureCertPortal\Certificates\
++----------------------------------+
+|        Client / Administrator    |
++----------------+-----------------+
+                 |
+                 v
++----------------------------------+
+|       Razor Views / Bootstrap    |
++----------------+-----------------+
+                 |
+                 v
++----------------------------------+
+|        ASP.NET Controllers       |
++----------------+-----------------+
+                 |
+                 v
++----------------------------------+
+| Business Logic and Validation    |
++----------------+-----------------+
+                 |
+                 v
++----------------------------------+
+| Entity Framework Core / Identity |
++----------------+-----------------+
+                 |
+                 v
++----------------------------------+
+|       Microsoft SQL Server       |
++----------------------------------+
 ```
 
-The database stores file references and metadata; downloads are served through an authorized MVC action rather than a public static-file URL.
+The application separates presentation, request processing, business rules, authentication, and data persistence.
 
-## 7. Requirements
+## 9. Data Model
 
-- Windows with **Visual Studio 2022**, supporting ASP.NET Core development.
-- **.NET 8 SDK** and runtime.
-- **SQL Server LocalDB** (or another configured SQL Server instance).
-- Internet access for the initial NuGet package restore, if packages are not already cached.
+The core business domain includes:
 
-The default development configuration uses Windows Authentication with SQL Server LocalDB. On a different machine or SQL Server instance, update the `DefaultConnection` configuration accordingly.
+| Entity | Responsibility |
+|---|---|
+| Organization | Represents a registered organization |
+| ApplicationUser | Represents an authenticated application user |
+| OrganizationUser | Represents an organization-user association |
+| CertificateSubmission | Represents a submitted certificate |
+| CertificateReview | Represents a certificate review record |
+| CertificateAuditEvent | Represents a certificate-related audit event |
 
-## 8. Running locally
+Entity relationships and database persistence are managed through Entity Framework Core.
 
-### Step 1 — Get the source
+## 10. Application Security
 
-Clone the repository or download its source code, then open the `.sln` file in Visual Studio 2022.
+Security is a fundamental component of SecureCert Portal.
 
-### Step 2 — Check the connection string
+Implemented security mechanisms include:
 
-The development connection string is configured under `ConnectionStrings:DefaultConnection` in `appsettings.json`:
+### Authentication and Authorization
 
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=SoftUni_PlatformCertificateExchange;Trusted_Connection=True;MultipleActiveResultSets=true"
-  }
-}
+- ASP.NET Core Identity
+- Role-based authorization
+- Administrator and Client User separation
+- Protected application functionality
+- Controlled user onboarding
+- Mandatory initial password change
+
+### Organization-Level Data Isolation
+
+Access to organizational information is restricted according to the authenticated user's permissions.
+
+The application applies authorization rules to prevent unauthorized cross-organization access.
+
+### Certificate Security
+
+- Public certificate processing
+- Certificate validation
+- Controlled certificate file handling
+- Certificate storage outside the publicly accessible web directory
+
+### Application Protection
+
+- Server-side input validation
+- Anti-forgery protection
+- Controlled error handling
+- Authorization checks
+- Secure configuration practices
+
+Sensitive production configuration must be managed outside the source code repository.
+
+The current implementation is an educational application and is not presented as an independently certified production security solution.
+
+## 11. Concurrency Management
+
+SecureCert Portal implements optimistic concurrency protection using Entity Framework Core and RowVersion.
+
+This mechanism helps prevent unintended overwriting of data when multiple authorized users attempt to modify the same protected record.
+
+Concurrency handling improves:
+
+- Data consistency
+- Multi-user reliability
+- Protection against lost updates
+- Administrative workflow integrity
+
+## 12. Automated Testing and Quality Assurance
+
+The project includes automated tests designed to verify business functionality, authorization, security behavior, and application reliability.
+
+### Automated Test Coverage
+
+- Organization management
+- User management
+- Certificate management
+- Certificate validation
+- Certificate review
+- Authorization
+- Organization-level data isolation
+- Authentication workflows
+- Password change workflows
+- Concurrency behavior
+- Browser-based user scenarios
+
+### Testing Approach
+
+The application combines automated .NET tests with browser-based functional scenarios.
+
+GitHub Actions supports continuous integration and automated verification of the application.
+
+The latest execution results are available in the repository's Actions section:
+
+https://github.com/SvetAleksandrov/SoftUni-Platform-Certificate-Exchange/actions
+
+## 13. Local Development Setup
+
+### Prerequisites
+
+- Visual Studio
+- .NET 8 SDK
+- Microsoft SQL Server or SQL Server LocalDB
+- Git
+
+### Step 1: Clone the Repository
+
+```bash
+git clone https://github.com/SvetAleksandrov/SoftUni-Platform-Certificate-Exchange.git
 ```
 
-This uses SQL Server LocalDB and Windows Authentication. **Do not commit database passwords or other secrets** to configuration files.
+### Step 2: Open the Solution
 
-### Step 3 — Configure the development administrator
+Open the solution file in Visual Studio:
 
-In Visual Studio, right-click the web project and choose **Manage User Secrets**. Add the two keys below to the local secrets file, using your own development values:
-
-```json
-{
-  "SeedAdmin": {
-    "Email": "your-admin@example.test",
-    "Password": "REPLACE_WITH_A_STRONG_LOCAL_DEVELOPMENT_PASSWORD"
-  }
-}
+```text
+SoftUni Platform Certificate Exchange.sln
 ```
 
-The initial Admin role/account is seeded when the application runs in the **Development** environment. Do not commit the secrets file or publish real credentials in this README. Existing Admin passwords are not reset on every startup.
+### Step 3: Restore Dependencies
 
-### Step 4 — Create or update the database
+```bash
+dotnet restore
+```
 
-In Visual Studio, open **Tools → NuGet Package Manager → Package Manager Console**, select the web project as **Default project**, and run:
+### Step 4: Configure the Database
+
+Configure the DefaultConnection connection string for the local SQL Server environment.
+
+Use .NET User Secrets or another appropriate configuration mechanism for sensitive development configuration.
+
+### Step 5: Apply Database Migrations
+
+Open the Package Manager Console and execute:
 
 ```powershell
 Update-Database
 ```
 
-This applies the Entity Framework Core migrations to the configured database. The `Migrations` directory is included in source control.
+Ensure that the correct startup project and database configuration are selected.
 
-### Step 5 — Start the application
+### Step 6: Build the Application
 
-Use **F5** or **Ctrl+F5** in Visual Studio. Visual Studio will open the locally configured HTTPS address (for example, `https://localhost:7229`). The exact port may differ between development environments.
-
-Open the Welcome page, then sign in with the development Admin credentials configured through User Secrets.
-
-## 9. Suggested demonstration
-
-1. Log in as Admin and create two test organizations.
-2. Create a Client account for each organization; record each newly generated temporary password securely.
-3. Log out and sign in as a Client; complete the mandatory password change.
-4. Upload a public certificate whose hostname matches the value entered in the form.
-5. Verify that certificate details and status are visible only to the assigned organization.
-6. Log in as Admin, review the submission, and approve or reject it.
-7. Log in as the Client again and verify status and authorized download.
-8. Test table search, grouping, sorting, and date filtering.
-9. Verify that a Client cannot access another organization's certificate by changing an ID in the URL.
-
-For a timed script, prerequisites, speaking notes, and likely examiner questions, use [the Bulgarian defense guide](docs/DEMO-SOFTUNI.md).
-
-Do not use production credentials, private keys, or real client certificate data in the demonstration.
-
-## 10. Project structure
-
-```text
-Controllers/        MVC controllers and authorized actions
-Data/               Entity Framework DbContext and development Admin seeder
-Migrations/         EF Core database migrations
-Models/             Domain entities and ApplicationUser
-Services/           Certificate validation service and password generator
-ViewModels/         Form and dashboard presentation models
-Views/              Razor views and shared layout
-wwwroot/            CSS, JavaScript, and static UI assets
-Program.cs          Service configuration and HTTP middleware pipeline
-appsettings.json    Non-secret application settings
+```bash
+dotnet build
 ```
 
-## 11. Security measures and limitations
+### Step 7: Run the Application
 
-Implemented safeguards include:
+Start the application through Visual Studio.
 
-- Cookie-based authentication through ASP.NET Core Identity.
-- Role-based authorization and server-side organization access checks.
-- Mandatory temporary-password change before normal access.
-- Cryptographically random generation of initial Client passwords.
-- ASP.NET Core model validation and anti-forgery protection on state-changing forms.
-- Restricting uploaded file types and size; keeping files outside the public web directory.
-- Limited modification/deletion of certificate submissions after review.
-- Protection of audit and review history when removing or transferring related accounts/organizations.
-- Transactional approval/rejection: one decision and its audit event are committed together, with an atomic status transition preventing competing decisions.
-- Optimistic concurrency handling (`rowversion`) for organization and certificate edits.
-- Strict local-return-URL validation on Login; nonlocal redirects are rejected.
+Use the configured administrator account to initialize and manage organizations and client users.
 
-The current project is an **educational prototype**. Before production deployment it would need, at minimum, a security assessment, HTTPS and hosting hardening, audit logging, a defined backup/retention policy, more robust file lifecycle management, appropriate account recovery and email verification, and full certificate-chain/revocation validation where required by the business process.
+### Step 8: Execute Automated Tests
 
-The Security & Privacy page describes current functionality and guidance; it is **not a complete legal privacy notice**.
+```bash
+dotnet test
+```
 
-## 12. Development and source control
+Browser-based tests may require additional environment configuration and browser dependencies according to the test project and CI workflow.
 
-The application follows the MVC pattern, uses dependency injection for application services, and persists data through EF Core migrations.
+## 14. Educational Scope
 
-Local build outputs (`bin/`, `obj/`, `.vs/`), development secrets, private keys, and user-uploaded certificate files should not be committed. Refer to the repository's `.gitignore` for excluded files.
+The project demonstrates practical knowledge acquired through the SoftUni ASP.NET educational program.
 
-## 13. Automated testing
+Key competencies include:
 
-The test suites are isolated from your development database:
+- ASP.NET Core MVC development
+- Relational database design
+- Entity Framework Core
+- ASP.NET Core Identity
+- Authentication and authorization
+- Role-based access control
+- Business workflow implementation
+- Data validation
+- File processing
+- Responsive web design
+- Error handling
+- Optimistic concurrency
+- Automated testing
+- Continuous integration
+- Git-based version control
+- Technical documentation
 
-| Suite | Coverage focus | How to run |
-| --- | --- | --- |
-| `SoftUni_Platform_Certificate_Exchange.Tests` | Business logic, MVC HTTP endpoints, validation, roles, tenant isolation, anti-forgery, audit, pagination, stale edits | `dotnet test "SoftUni_Platform_Certificate_Exchange.Tests/SoftUni_Platform_Certificate_Exchange.Tests.csproj"` |
-| `SecureCertPortal.E2E.Tests` | Real browser interactions, responsive UI, live filtering, **real Identity cookie login/logout/first-password change**, session expiry | Run its GitHub Actions workflow, or install Playwright Chromium locally |
-| `SecureCertPortal.SqlServer.Tests` | SQL Server migrations, referential integrity, transactions, concurrent review and stale-form conflicts | Run its GitHub Actions workflow; Docker is required **only when running this suite locally** |
+## 15. Future Development
 
-The xUnit suite currently contains **217** tests. The browser suite defines **47** scenarios, including **12 real-Identity scenarios**. The SQL Server suite contains **9** integration/concurrency tests. **Test counts are not a claim that every run is green**: consult the checks for the latest commit before submission.
+SecureCert Portal is designed with opportunities for further development beyond its current educational scope.
 
-- [Advanced test instructions](TESTING-ADVANCED.md)
-- [Live GitHub Actions checks](https://github.com/SvetAleksandrov/SoftUni-Platform-Certificate-Exchange/actions)
+Potential enterprise enhancements include:
 
-Screenshots are generated for manual visual review; automatic pixel-level visual regression requires approved baselines and is not currently an unconditional quality gate. Testing on temporary SQLite and SQL Server instances does not replace a production security review.
+- Active Directory integration
+- Enterprise identity provider integration
+- Single Sign-On
+- Automated email notifications through a corporate mail gateway
+- Automated certificate expiration reminders
+- Expanded support for certificate file formats
+- External system integrations through APIs
+- Certificate deployment automation
+- Advanced reporting and operational dashboards
+- Centralized enterprise monitoring
+- Containerization and production deployment
+- Advanced security monitoring
 
-## 14. Architecture, Wiki source, and final presentation
+These capabilities are future development opportunities and are not represented as implemented features of the current version.
 
-- [Architecture and data flow](docs/ARCHITECTURE.md)
-- [Wiki Home content](docs/WIKI-HOME.md) — a version-controlled page ready to copy into the separate GitHub Wiki
-- [SoftUni defense / live demo — Bulgarian](docs/DEMO-SOFTUNI.md)
-- [Final pre-submission quality checklist](docs/RELEASE-CHECKLIST.md)
+## 16. Project Limitations
 
-The GitHub Wiki is a separate publishing surface: updating these repository files **does not automatically update** the live Wiki. These documentation files are the maintained source of truth for the coursework presentation.
+The current application focuses on certificate exchange, review, and management.
+
+It does not operate as:
+
+- A Certificate Authority (CA)
+- An automated certificate issuance platform
+- A private key management system
+- A complete enterprise Public Key Infrastructure (PKI)
+- An automated production certificate deployment platform
+
+Enterprise production adoption would require additional infrastructure, security assessment, operational procedures, and organizational approvals.
+
+## 17. Repository
+
+GitHub:
+
+https://github.com/SvetAleksandrov/SoftUni-Platform-Certificate-Exchange
+
+Additional business and technical documentation is available through the repository Wiki.
+
+## 18. Author
+
+Svetoslav Aleksandrov
+
+Developed as part of the SoftUni ASP.NET educational program.
+
+## 19. Conclusion
+
+SecureCert Portal demonstrates how a real-world operational requirement can be translated into a structured, secure, and maintainable web application.
+
+The project combines business process understanding, software engineering, application security, database management, and automated quality assurance.
+
+Its architecture and implemented functionality provide a foundation for future development into a broader enterprise certificate exchange and lifecycle management platform.
