@@ -32,6 +32,8 @@ The goal is to give clients a dedicated place to submit certificates and give ou
 | Database | Microsoft SQL Server / SQL Server LocalDB |
 | Certificate parsing | .NET X.509 certificate APIs |
 | Development IDE | Visual Studio 2022 |
+| Automated testing | xUnit, ASP.NET Core integration tests, Playwright, SQL Server Testcontainers |
+| CI | GitHub Actions (separate xUnit, browser, and real SQL Server workflows) |
 
 ## 3. Main features
 
@@ -46,7 +48,7 @@ The goal is to give clients a dedicated place to submit certificates and give ou
 - Create, view, edit, and manage organizations.
 - View the users assigned to a specific organization.
 - Create Client accounts with an automatically generated temporary password.
-- View, edit, and conditionally delete Client accounts; users with certificate submission or review history cannot be deleted through the current flow.
+- View, edit, and conditionally delete Client accounts. Accounts with submission, review, or audit history cannot be deleted; users with audit history cannot be moved to another organization.
 - View certificate submissions from all organizations.
 - Review submissions and record approval/rejection decisions.
 - View dashboard statistics and recent certificate submissions.
@@ -66,7 +68,7 @@ The goal is to give clients a dedicated place to submit certificates and give ou
 - Sortable table headings and selectable grouping.
 - Live filtering through JavaScript requests without full-page reloads.
 - Certificate date filters for **Valid From**, **Valid To**, and **Submitted At**.
-- Responsive navigation and adjustable content width.
+- Responsive navigation, a professional operations workspace, and adaptive certificate/user/organization lists (cards on narrow screens).
 
 ## 4. User roles and data isolation
 
@@ -89,6 +91,9 @@ The primary domain entities are:
 - **ApplicationUser** — Identity user with first name, last name, contact information, department, job title, optional `OrganizationId`, and `MustChangePassword`.
 - **CertificateSubmission** — organization, uploader, hostname, file reference, extracted certificate metadata, timestamps, and status.
 - **CertificateReview** — certificate submission, reviewer, decision, comment, and review timestamp.
+- **CertificateAuditEvent** — an append-only business event for submission, approval, or rejection, including organization, hostname, actor ID, and timestamp. This history can remain when an unreviewed submission has been removed.
+
+`Organization` and `CertificateSubmission` use SQL Server `rowversion` concurrency tokens. An edit form with a stale version is rejected with HTTP 409 instead of silently overwriting a newer edit.
 
 Relationships include an organization-to-users association and an organization-to-certificate-submissions association. A certificate submission can have at most one review record (enforced by a unique index).
 
@@ -199,6 +204,8 @@ Open the Welcome page, then sign in with the development Admin credentials confi
 8. Test table search, grouping, sorting, and date filtering.
 9. Verify that a Client cannot access another organization's certificate by changing an ID in the URL.
 
+For a timed script, prerequisites, speaking notes, and likely examiner questions, use [the Bulgarian defense guide](docs/DEMO-SOFTUNI.md).
+
 Do not use production credentials, private keys, or real client certificate data in the demonstration.
 
 ## 10. Project structure
@@ -227,7 +234,10 @@ Implemented safeguards include:
 - ASP.NET Core model validation and anti-forgery protection on state-changing forms.
 - Restricting uploaded file types and size; keeping files outside the public web directory.
 - Limited modification/deletion of certificate submissions after review.
-- Protection of review history from ordinary deletion workflows.
+- Protection of audit and review history when removing or transferring related accounts/organizations.
+- Transactional approval/rejection: one decision and its audit event are committed together, with an atomic status transition preventing competing decisions.
+- Optimistic concurrency handling (`rowversion`) for organization and certificate edits.
+- Strict local-return-URL validation on Login; nonlocal redirects are rejected.
 
 The current project is an **educational prototype**. Before production deployment it would need, at minimum, a security assessment, HTTPS and hosting hardening, audit logging, a defined backup/retention policy, more robust file lifecycle management, appropriate account recovery and email verification, and full certificate-chain/revocation validation where required by the business process.
 
@@ -238,3 +248,29 @@ The Security & Privacy page describes current functionality and guidance; it is 
 The application follows the MVC pattern, uses dependency injection for application services, and persists data through EF Core migrations.
 
 Local build outputs (`bin/`, `obj/`, `.vs/`), development secrets, private keys, and user-uploaded certificate files should not be committed. Refer to the repository's `.gitignore` for excluded files.
+
+## 13. Automated testing
+
+The test suites are isolated from your development database:
+
+| Suite | Coverage focus | How to run |
+| --- | --- | --- |
+| `SoftUni_Platform_Certificate_Exchange.Tests` | Business logic, MVC HTTP endpoints, validation, roles, tenant isolation, anti-forgery, audit, pagination, stale edits | `dotnet test "SoftUni_Platform_Certificate_Exchange.Tests/SoftUni_Platform_Certificate_Exchange.Tests.csproj"` |
+| `SecureCertPortal.E2E.Tests` | Real browser interactions, responsive UI, live filtering, **real Identity cookie login/logout/first-password change**, session expiry | Run its GitHub Actions workflow, or install Playwright Chromium locally |
+| `SecureCertPortal.SqlServer.Tests` | SQL Server migrations, referential integrity, transactions, concurrent review and stale-form conflicts | Run its GitHub Actions workflow; Docker is required **only when running this suite locally** |
+
+The xUnit suite currently contains **217** tests. The browser suite defines **47** scenarios, including **12 real-Identity scenarios**. The SQL Server suite contains **9** integration/concurrency tests. **Test counts are not a claim that every run is green**: consult the checks for the latest commit before submission.
+
+- [Advanced test instructions](TESTING-ADVANCED.md)
+- [Live GitHub Actions checks](https://github.com/SvetAleksandrov/SoftUni-Platform-Certificate-Exchange/actions)
+
+Screenshots are generated for manual visual review; automatic pixel-level visual regression requires approved baselines and is not currently an unconditional quality gate. Testing on temporary SQLite and SQL Server instances does not replace a production security review.
+
+## 14. Architecture, Wiki source, and final presentation
+
+- [Architecture and data flow](docs/ARCHITECTURE.md)
+- [Wiki Home content](docs/WIKI-HOME.md) — a version-controlled page ready to copy into the separate GitHub Wiki
+- [SoftUni defense / live demo — Bulgarian](docs/DEMO-SOFTUNI.md)
+- [Final pre-submission quality checklist](docs/RELEASE-CHECKLIST.md)
+
+The GitHub Wiki is a separate publishing surface: updating these repository files **does not automatically update** the live Wiki. These documentation files are the maintained source of truth for the coursework presentation.

@@ -22,7 +22,9 @@ dotnet test ".\SecureCertPortal.E2E.Tests\SecureCertPortal.E2E.Tests.csproj"
 
 Ако `pwsh` не е инсталиран, инсталирай PowerShell 7 или използвай `powershell` за локалния `playwright.ps1`.
 
-Сценарии: live search/debounce, отмяна на остарели заявки, sort, group, refresh, CRUD форми, ролеви ограничения, пагинация и три viewport размера. Снимките се записват под `bin/Debug/net8.0/VisualResults`.
+Сценарии: live search/debounce, отмяна на остарели заявки, sort, group, refresh, CRUD форми, ролеви ограничения, пагинация, адаптивен изглед и реална Identity автентикация (cookie Login/Logout, принудителна смяна на парола, изтекла сесия). Проверяват се няколко viewport размера, включително 320 px. Снимките се записват под `bin/Debug/net8.0/VisualResults`.
+
+**Важно:** повечето браузърни тестове използват тестов authentication handler. Отделните `RealIdentityBrowserTests` използват истински Identity роли, хеширани пароли и cookies с изолирана база. Това не е production deployment тест.
 
 **Важно:** Screenshot файловете сами по себе си не са pixel-regression тест. Референтните снимки се одобряват ръчно от същата OS/browser среда. Само когато има одобрени `VisualBaselines`, включи `SECURECERT_CHECK_VISUAL_BASELINES=1`; сравняването е byte-for-byte и може да е чувствително към шрифтове, OS и браузърен build. За бъдещо развитие е за предпочитане image diff с допуск за разлика.
 
@@ -47,7 +49,7 @@ dotnet test ".\SecureCertPortal.SqlServer.Tests\SecureCertPortal.SqlServer.Tests
 - `.github/workflows/e2e-browser-tests.yml`: Playwright (автоматично)
 - `.github/workflows/sqlserver-integration-tests.yml`: SQL Server (автоматично при промяна на релевантния код или ръчно от Actions → Run workflow)
 
-При локални проблеми изпрати целия failing test и stack trace. Не приемаме резултат за успешен, преди да се изпълни.
+При локални проблеми изпрати целия failing test и stack trace. Не приемаме резултат за успешен, преди да се изпълни. **Проверявай трите workflow-а на последния commit**, а не само успешни изпълнения на по-стари commits. xUnit, Playwright и SQL Server тестовете могат да имат различни тригери. Документите не заменят зелен CI резултат.
 
 ## 5. EF Core RowVersion migration
 
@@ -62,3 +64,13 @@ dotnet ef database update --project ".\\SoftUni Platform Certificate Exchange\\S
 Миграцията `AddOptimisticConcurrencyRowVersion` добавя SQL Server `rowversion` колони към `Organizations` и `CertificateSubmissions`. И двете Edit форми ги изпращат като hidden Base64 стойности. Остарялата версия се отхвърля с HTTP 409 вместо да презаписва чужди промени.
 
 **Не е нужен Docker локално**: SQL Server Testcontainers тестовете могат да се изпълнят в GitHub Actions.
+
+## 6. Последна проверка преди защита
+
+1. `Git → Pull`, `Build → Rebuild Solution` и `Update-Database` (в development базата).
+2. Отвори **Actions** и провери xUnit + Playwright за **последния commit**.
+3. Стартирай SQL Server workflow ръчно от **Actions → Run workflow → master**, ако последният commit не е предизвикал SQL Server проверка.
+4. Провери в реалния браузър Login → Create Organization → Create Client → Change Password → Upload → Review → Download → Logout.
+5. Използвай само измислени организации, тестови имейли и публични тестови сертификати. Никакви частни ключове, реални клиенти или credentials в screenshots и документация.
+
+Подробният сценарий е в [`docs/DEMO-SOFTUNI.md`](docs/DEMO-SOFTUNI.md).
