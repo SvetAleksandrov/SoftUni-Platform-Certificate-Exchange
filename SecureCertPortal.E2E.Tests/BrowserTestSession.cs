@@ -5,6 +5,8 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc.Testing;
+using SoftUni_Platform_Certificate_Exchange.Controllers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -19,7 +21,7 @@ using SoftUni_Platform_Certificate_Exchange.Tests;
 // Базата остава отделна SQLite база, създадена от test factory.
 public sealed class BrowserTestSession : IAsyncDisposable
 {
-    private readonly TenantIsolationWebFactory _factory;
+    private readonly WebApplicationFactory<CertificatesController> _factory;
     private readonly HttpClient _backend;
     private readonly WebApplication _proxy;
     private readonly X509Certificate2 _proxyCertificate;
@@ -31,7 +33,7 @@ public sealed class BrowserTestSession : IAsyncDisposable
     public string BaseUrl { get; }
 
     private BrowserTestSession(
-        TenantIsolationWebFactory factory, HttpClient backend,
+        WebApplicationFactory<CertificatesController> factory, HttpClient backend,
         WebApplication proxy, X509Certificate2 proxyCertificate,
         IPlaywright playwright, IBrowser browser, IBrowserContext context,
         IPage page, string baseUrl)
@@ -47,13 +49,26 @@ public sealed class BrowserTestSession : IAsyncDisposable
         BaseUrl = baseUrl;
     }
 
-    public static async Task<BrowserTestSession> StartAsync(
+    public static Task<BrowserTestSession> StartAsync(
         string? userId = "admin", int width = 1440, int height = 900,
         Action<TenantIsolationWebFactory>? arrangeData = null)
     {
         var factory = new TenantIsolationWebFactory();
         arrangeData?.Invoke(factory);
+        return StartWithFactoryAsync(factory, userId, width, height);
+    }
 
+    // Тук няма фиктивен authentication handler или X-Test-User заглавка.
+    // Действителният ASP.NET Identity издава и валидира cookie сесията.
+    public static Task<BrowserTestSession> StartWithRealIdentityAsync(
+        bool shortSession = false, int width = 1440, int height = 900) =>
+        StartWithFactoryAsync(new RealIdentityWebFactory(shortSession),
+            userId: null, width, height);
+
+    private static async Task<BrowserTestSession> StartWithFactoryAsync(
+        WebApplicationFactory<CertificatesController> factory,
+        string? userId, int width, int height)
+    {
         // Няма автоматично следване на redirects и няма скрит cookie jar.
         // Така HTML браузърът сам управлява истинските си cookies.
         var backend = factory.CreateClient(
