@@ -1,6 +1,7 @@
 namespace SoftUni_Platform_Certificate_Exchange.Tests;
 
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
@@ -10,6 +11,10 @@ using Xunit;
 public static class PortalTestHttp
 {
     public const string Password = "StrongPassword123!";
+
+    // Запазваме RowVersion от отворената GET форма за следващия POST.
+    private static readonly ConditionalWeakTable<HttpClient, Dictionary<string, string>>
+        FormVersions = new();
 
     public static HttpClient Client(
         TenantIsolationWebFactory factory, string? userId)
@@ -41,6 +46,15 @@ public static class PortalTestHttp
             @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
 
         Assert.True(match.Success, $"CSRF token not found: {path}");
+
+        var version = Regex.Match(html,
+            @"name=""RowVersion""[^>]*value=""([^""]*)""");
+        if (version.Success)
+        {
+            FormVersions.GetOrCreateValue(client)[path] =
+                WebUtility.HtmlDecode(version.Groups[1].Value);
+        }
+
         return WebUtility.HtmlDecode(match.Groups[1].Value);
     }
 
@@ -55,6 +69,14 @@ public static class PortalTestHttp
 
         data.AddRange(values.Select(x =>
             new KeyValuePair<string, string>(x.Key, x.Value)));
+
+        // Симулираме hidden input RowVersion, изпратен от браузъра.
+        if (!values.Any(v => v.Key == "RowVersion") &&
+            FormVersions.TryGetValue(client, out var versions) &&
+            versions.TryGetValue(path, out var version))
+        {
+            data.Add(new("RowVersion", version));
+        }
 
         return client.PostAsync(path, new FormUrlEncodedContent(data));
     }
