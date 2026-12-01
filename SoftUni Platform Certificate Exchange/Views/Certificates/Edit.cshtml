@@ -26,6 +26,7 @@
 
         @* Запазваме ID на сертификата *@
         <input asp-for="Id" type="hidden" />
+        <input asp-for="RowVersion" type="hidden" />
 
         @* Показваме грешките от валидацията *@
         <div asp-validation-summary="ModelOnly"
