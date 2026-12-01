@@ -52,6 +52,9 @@ public class CertificateSubmission
     // Текущ бизнес статус
     public CertificateStatus Status { get; set; }
         = CertificateStatus.Draft;
+
+    // Версия за защита при едновременни промени.
+    public byte[] RowVersion { get; set; } = new byte[8];
 }
 
 // Възможни статуси на заявката
