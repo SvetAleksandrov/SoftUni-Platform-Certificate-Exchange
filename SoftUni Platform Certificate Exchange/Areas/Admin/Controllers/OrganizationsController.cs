@@ -234,6 +234,7 @@ public class OrganizationsController : Controller
         var model = new OrganizationEditViewModel
         {
             Id = organization.Id,
+            RowVersion = organization.RowVersion,
             Name = organization.Name,
             RegistrationNumber = organization.RegistrationNumber,
             IsActive = organization.IsActive
@@ -253,6 +254,10 @@ public class OrganizationsController : Controller
         // Проверяваме дали URL и формулярът сочат един запис
         if (id != model.Id)
             return BadRequest();
+
+        // Без старата версия не позволяваме запис от остаряла форма.
+        if (model.RowVersion is not { Length: 8 })
+            return BadRequest("Invalid or missing record version.");
 
         // Проверяваме валидацията на въведените данни
         if (!ModelState.IsValid)
@@ -276,6 +281,10 @@ public class OrganizationsController : Controller
         if (organization == null)
             return NotFound();
 
+        // EF сравнява версията от формата с текущата в SQL Server.
+        _context.Entry(organization).Property(o => o.RowVersion)
+            .OriginalValue = model.RowVersion;
+
         // Актуализираме само разрешените полета
         organization.Name = name;
         organization.RegistrationNumber =
@@ -285,8 +294,15 @@ public class OrganizationsController : Controller
 
         organization.IsActive = model.IsActive;
 
-        // EF Core автоматично открива променените стойности
-        await _context.SaveChangesAsync();
+        // При конкурентна редакция не презаписваме чужди промени.
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("Organization was changed by another user. Reload the page and try again.");
+        }
 
         // Връщаме потребителя към списъка
         return RedirectToAction(nameof(Index));
