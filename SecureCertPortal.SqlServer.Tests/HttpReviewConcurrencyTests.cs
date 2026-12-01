@@ -115,6 +115,144 @@ public sealed class HttpReviewConcurrencyTests
         Assert.Equal(1, await verify.CertificateAuditEvents.CountAsync());
     }
 
+    [Fact]
+    public async Task OrganizationEdit_StaleForm_IsRejectedWith409()
+    {
+        await using var container = new MsSqlBuilder(
+            "mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04").Build();
+        await container.StartAsync();
+
+        var cs = container.GetConnectionString();
+        int id;
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(cs).Options;
+
+        await using (var seed = new ApplicationDbContext(options))
+        {
+            await seed.Database.MigrateAsync();
+            var organization = new Organization
+            { Name = "Original Organization", IsActive = true };
+            seed.Organizations.Add(organization);
+            await seed.SaveChangesAsync();
+            id = organization.Id;
+        }
+
+        using var factory = new SqlServerReviewWebFactory(cs);
+        using var admin = CreateAdmin(factory, "review-admin-a");
+        var path = $"/Organizations/Edit/{id}";
+
+        // Admin A отваря формата и запазва старата RowVersion.
+        var (token, version) = await GetVersionedEditFormAsync(admin, path);
+
+        // Admin B редактира същата организация през друг DbContext.
+        await using (var other = new ApplicationDbContext(options))
+        {
+            var org = await other.Organizations.SingleAsync(o => o.Id == id);
+            org.Name = "Saved by Admin B";
+            await other.SaveChangesAsync();
+        }
+
+        // Admin A натиска Save върху старата форма.
+        using var post = await admin.PostAsync(path,
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["Id"] = id.ToString(),
+                ["RowVersion"] = version,
+                ["Name"] = "Outdated value from Admin A",
+                ["IsActive"] = "true"
+            }));
+        Assert.Equal(HttpStatusCode.Conflict, post.StatusCode);
+
+        await using var verify = new ApplicationDbContext(options);
+        Assert.Equal("Saved by Admin B",
+            (await verify.Organizations.AsNoTracking()
+                .SingleAsync(o => o.Id == id)).Name);
+    }
+
+    [Fact]
+    public async Task CertificateEdit_StaleForm_IsRejectedWith409()
+    {
+        await using var container = new MsSqlBuilder(
+            "mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04").Build();
+        await container.StartAsync();
+
+        var cs = container.GetConnectionString();
+        int id;
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(cs).Options;
+
+        await using (var seed = new ApplicationDbContext(options))
+        {
+            await seed.Database.MigrateAsync();
+            var organization = new Organization
+            { Name = "Certificate Edit Organization", IsActive = true };
+            seed.Organizations.Add(organization);
+            await seed.SaveChangesAsync();
+
+            var certificate = new CertificateSubmission
+            {
+                OrganizationId = organization.Id,
+                UploadedByUserId = "client",
+                TargetHostname = "edit.example.test",
+                Description = "Original",
+                Status = CertificateStatus.Submitted
+            };
+            seed.CertificateSubmissions.Add(certificate);
+            await seed.SaveChangesAsync();
+            id = certificate.Id;
+        }
+
+        using var factory = new SqlServerReviewWebFactory(cs);
+        using var admin = CreateAdmin(factory, "review-admin-b");
+        var path = $"/Certificates/Edit/{id}";
+
+        // Отваряме Edit страницата, след което някой друг я редактира.
+        var (token, version) = await GetVersionedEditFormAsync(admin, path);
+
+        await using (var other = new ApplicationDbContext(options))
+        {
+            var cert = await other.CertificateSubmissions.SingleAsync(c => c.Id == id);
+            cert.Description = "New description from another editor";
+            await other.SaveChangesAsync();
+        }
+
+        using var post = await admin.PostAsync(path,
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["Id"] = id.ToString(),
+                ["RowVersion"] = version,
+                ["Description"] = "Old description from stale page"
+            }));
+        Assert.Equal(HttpStatusCode.Conflict, post.StatusCode);
+
+        await using var verify = new ApplicationDbContext(options);
+        Assert.Equal("New description from another editor",
+            (await verify.CertificateSubmissions.AsNoTracking()
+                .SingleAsync(c => c.Id == id)).Description);
+    }
+
+    // Връщаме скритата версия и CSRF от истинската Razor форма.
+    private static async Task<(string Token, string Version)> GetVersionedEditFormAsync(
+        HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+
+        var token = Regex.Match(html,
+            @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
+        var version = Regex.Match(html,
+            @"name=""RowVersion""[^>]*value=""([^""]+)""");
+        Assert.True(token.Success, "Anti-Forgery token missing from Edit form.");
+        Assert.True(version.Success, "RowVersion hidden input missing from Edit form.");
+
+        return (
+            WebUtility.HtmlDecode(token.Groups[1].Value),
+            WebUtility.HtmlDecode(version.Groups[1].Value));
+    }
+
     private static HttpClient CreateAdmin(
         SqlServerReviewWebFactory factory, string userId)
     {
