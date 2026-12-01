@@ -17,8 +17,11 @@
             @* Изпращаме данните към AccountController *@
             <form asp-controller="Account"
                   asp-action="Login"
-                  asp-route-returnUrl="@returnUrl"
                   method="post">
+
+                @* Form поле вместо route параметър, за да запазим
+                   въпросителния знак и филтрите в локалния ReturnUrl. *@
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
 
                 @* Показваме грешки от Identity *@
                 <div asp-validation-summary="ModelOnly"
