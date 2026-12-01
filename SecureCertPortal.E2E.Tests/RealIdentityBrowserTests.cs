@@ -187,13 +187,18 @@ public sealed class RealIdentityBrowserTests
 
         await EnterCredentialsAsync(test,
             RealIdentityWebFactory.ClientEmail, RealIdentityWebFactory.Password);
-        // ClickAsync изчаква навигацията. Проверяваме действителния
-        // адрес, вместо да чакаме точно съвпадение на URL glob шаблон.
-        Assert.Contains("/Certificates", test.Page.Url);
+        // Точният път трябва да бъде /Certificates, не Login с
+        // ReturnUrl в query string (който също съдържа "Certificates").
+        var destination = new Uri(test.Page.Url);
+        Assert.Equal("/Certificates", destination.AbsolutePath);
         Assert.Contains("hostnameSearch=identity.alpha.test",
-            Uri.UnescapeDataString(test.Page.Url));
+            Uri.UnescapeDataString(destination.Query));
 
         Assert.True(await HasIdentityCookieAsync(test.Page));
+        var tableCount = await test.Page.Locator("table tbody").CountAsync();
+        Assert.True(tableCount > 0,
+            $"ReturnUrl page did not render a certificate table. " +
+            $"Final URL: {test.Page.Url}; HTML: {await test.Page.ContentAsync()}");
         Assert.Contains("identity.alpha.test",
             await test.Page.Locator("table tbody").InnerTextAsync());
     }
