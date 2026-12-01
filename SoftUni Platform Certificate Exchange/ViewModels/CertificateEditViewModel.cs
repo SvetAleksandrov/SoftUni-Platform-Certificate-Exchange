@@ -8,6 +8,9 @@ public class CertificateEditViewModel
     [Range(1, int.MaxValue)]
     public int Id { get; set; }
 
+    // Версията при отваряне на формата.
+    public byte[]? RowVersion { get; set; }
+
     // Позволяваме редакция само на описанието
     [StringLength(500, ErrorMessage = "Maximum 500 characters.")]
     [Display(Name = "Certificate Description")]
