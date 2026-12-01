@@ -6,12 +6,13 @@
     ViewData["Title"] = "Home";
 }
 
-<div class="container py-4">
+<div class="container py-4 portal-home">
 
     @* 1. PUBLIC HOME - посетител без Login *@
     @if (User.Identity?.IsAuthenticated != true)
     {
-        <div class="bg-light rounded-4 p-5 mb-4">
+        <div class="portal-home-hero mb-4">
+            <span class="portal-eyebrow">SECURE WORKSPACE</span>
 
             <h1 class="display-5 fw-bold">
                 Welcome to SecureCert Portal
@@ -40,12 +41,12 @@
         </div>
 
         @* Основни функционалности на платформата *@
-        <h3 class="mb-3">How It Works</h3>
+        <div class="portal-section-title"><h3>How It Works</h3></div>
 
         <div class="row g-3">
 
             <div class="col-md-4">
-                <div class="card h-100">
+                <div class="card h-100 portal-guide-card">
                     <div class="card-body">
 
                         <h5>1. Account Setup</h5>
@@ -60,7 +61,7 @@
             </div>
 
             <div class="col-md-4">
-                <div class="card h-100">
+                <div class="card h-100 portal-guide-card">
                     <div class="card-body">
 
                         <h5>2. Certificate Submission</h5>
@@ -75,7 +76,7 @@
             </div>
 
             <div class="col-md-4">
-                <div class="card h-100">
+                <div class="card h-100 portal-stat-card portal-stat-total">
                     <div class="card-body">
 
                         <h5>3. Review & Tracking</h5>
@@ -94,7 +95,8 @@
     else
     {
         @* 2. DASHBOARD - вписан потребител *@
-        <div class="mb-4">
+        <div class="portal-home-hero mb-4">
+            <span class="portal-eyebrow">WORKSPACE OVERVIEW</span>
 
             <h1>Welcome back, @Model.DisplayName!</h1>
 
@@ -144,7 +146,7 @@
             <div class="row g-3 mb-4">
 
                 <div class="col-md-6">
-                    <div class="card h-100">
+                    <div class="card h-100 portal-stat-card">
                         <div class="card-body">
 
                             <p class="text-muted">
@@ -163,7 +165,7 @@
                 </div>
 
                 <div class="col-md-6">
-                    <div class="card h-100">
+                    <div class="card h-100 portal-stat-card portal-stat-total">
                         <div class="card-body">
 
                             <p class="text-muted">
@@ -205,12 +207,12 @@
         }
 
         @* 4. Статистика за сертификатите *@
-        <h3 class="mb-3">Certificate Overview</h3>
+        <div class="portal-section-title"><h3>Certificate Overview</h3></div>
 
         <div class="row g-3 mb-4">
 
             <div class="col-6 col-lg-3">
-                <div class="card h-100">
+                <div class="card h-100 portal-stat-card portal-stat-total">
                     <div class="card-body">
 
                         <p class="text-muted">Total</p>
@@ -222,7 +224,7 @@
             </div>
 
             <div class="col-6 col-lg-3">
-                <div class="card h-100">
+                <div class="card h-100 portal-stat-card portal-stat-pending">
                     <div class="card-body">
 
                         <p class="text-muted">Pending</p>
@@ -234,7 +236,7 @@
             </div>
 
             <div class="col-6 col-lg-3">
-                <div class="card h-100">
+                <div class="card h-100 portal-stat-card portal-stat-approved">
                     <div class="card-body">
 
                         <p class="text-muted">Approved</p>
@@ -246,7 +248,7 @@
             </div>
 
             <div class="col-6 col-lg-3">
-                <div class="card h-100">
+                <div class="card h-100 portal-stat-card portal-stat-rejected">
                     <div class="card-body">
 
                         <p class="text-muted">Rejected</p>
@@ -281,9 +283,9 @@
         }
         else
         {
-            <div class="table-responsive">
+            <div class="table-responsive portal-recent-table">
 
-                <table class="table table-striped table-hover">
+                <table class="table table-striped table-hover portal-data-table">
 
                     <thead class="table-dark">
                         <tr>

@@ -7,8 +7,10 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/SoftUni_Platform_Certificate_Exchange.styles.css" asp-append-version="true" />
+    @* Споделена визуална система, без промени в бизнес логиката *@
+    <link rel="stylesheet" href="~/css/portal-ui.css" asp-append-version="true" />
 </head>
-<body>
+<body class="portal-app">
     <header>
 
         @{
@@ -17,15 +19,19 @@
             ViewContext.RouteData.Values["controller"]?.ToString();
         }
 
-        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom mb-3">
+        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom mb-3 portal-navbar" aria-label="Main navigation">
             <div class="portal-shell portal-header-inner">
 
                 @* Лого - вляво *@
-                <a class="navbar-brand fw-semibold"
+                <a class="navbar-brand fw-semibold portal-brand"
                    asp-area=""
                    asp-controller="Home"
                    asp-action="Index">
-                    SecureCert Portal
+                    <span class="portal-brand-mark" aria-hidden="true">SC</span>
+                    <span class="portal-brand-copy">
+                        <span class="portal-brand-title">SecureCert Portal</span>
+                        <span class="portal-brand-subtitle">Certificate operations</span>
+                    </span>
                 </a>
 
                 @* Мобилно меню *@
@@ -98,6 +104,15 @@
 
                     <div class="portal-account">
 
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <span class="portal-role-pill">Administrator</span>
+                        }
+                        else if (User.IsInRole("Client"))
+                        {
+                            <span class="portal-role-pill">Client</span>
+                        }
+
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <form asp-area=""
@@ -133,7 +148,7 @@
 
     @* Общ контейнер с адаптивна ширина и странични отстояния *@
     <div class="portal-shell">
-        <main role="main" class="pb-3">
+        <main role="main" class="pb-3 portal-main">
             @RenderBody()
         </main>
     </div>
@@ -143,8 +158,7 @@
         <div class="portal-shell">
 
             @* Footer на SecureCert Portal *@
-            &copy; 2026 - SecureCert Portal -
-
+            <span>&copy; 2026 SecureCert Portal</span>
             <a asp-controller="Home"
                asp-area=""
                asp-action="Privacy">

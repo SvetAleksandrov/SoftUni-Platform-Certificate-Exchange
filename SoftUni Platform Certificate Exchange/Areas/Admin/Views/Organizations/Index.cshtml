@@ -43,13 +43,20 @@
     }).ToList();
 }
 
-<div class="container mt-4">
+<div class="container mt-4 portal-page portal-organizations-page">
 
-    <h2>Organization Management</h2>
-    
-    <p class="text-muted">
-        Manage, search and organize client organizations.
-    </p>
+    <div class="portal-page-heading">
+        <div>
+            <span class="portal-eyebrow">ACCESS &amp; TENANTS</span>
+            <h2>Organization Management</h2>
+            <p>Maintain client organizations, registrations and access status.</p>
+        </div>
+        <div class="portal-page-action">
+            <a asp-controller="Organizations" asp-action="Create" class="btn btn-primary">
+                + Create Organization
+            </a>
+        </div>
+    </div>
 
     @if (TempData["Success"] != null)
     {
@@ -58,17 +65,10 @@
         </div>
     }
 
-    @* Управление на организации *@
-    <div class="mb-4">
-        <a asp-controller="Organizations"
-           asp-action="Create"
-           class="btn btn-primary">
-            Create Organization
-        </a>
-    </div>
 
     @* Един GET формуляр за всички филтри в таблицата *@
 
+    <section class="portal-workspace" aria-label="Searchable records">
     <form id="organizationFilters"
           data-live-filters
           action="@Url.Action("Index", "Organizations", new { area = "Admin" })"
@@ -128,9 +128,9 @@
             </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="portal-list-stage">
 
-            <table class="table table-striped table-hover mb-0">
+            <table class="table table-striped table-hover mb-0 portal-data-table portal-organization-table">
 
                 @* Заглавия със сортиране *@
                 <thead>
@@ -246,7 +246,7 @@
 
                     @if (!organizations.Any())
                     {
-                        <tr>
+                        <tr class="organization-empty">
                             <td colspan="4" class="text-center">
                                 No organizations match the selected filters.
                             </td>
@@ -258,7 +258,7 @@
                         @* Показваме заглавие при групиране *@
                         if (groupBy != "none")
                         {
-                            <tr class="table-secondary">
+                            <tr class="table-secondary organization-group">
                                 <th colspan="4">
                                     @group.Key (@group.Count())
                                 </th>
@@ -267,15 +267,15 @@
 
                         @foreach (var organization in group)
                         {
-                            <tr>
+                            <tr class="organization-row">
 
-                                <td>@organization.Name</td>
+                                <td data-label="Organization"><span class="portal-entity-name">@organization.Name</span></td>
 
-                                <td>
+                                <td data-label="Registration">
                                     @(organization.RegistrationNumber ?? "N/A")
                                 </td>
 
-                                <td>
+                                <td data-label="Status">
                                     @if (organization.IsActive)
                                     {
                                         <span class="badge bg-success">
@@ -290,7 +290,7 @@
                                     }
                                 </td>
 
-                                <td>
+                                <td data-label="Actions">
                                     <a asp-area="Admin"
                                        asp-controller="Organizations"
                                        asp-action="Details"
@@ -385,5 +385,6 @@
         </div>
 
     </form>
+</section>
 
 </div>

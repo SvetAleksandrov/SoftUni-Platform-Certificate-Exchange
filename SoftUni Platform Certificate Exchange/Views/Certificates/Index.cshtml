@@ -78,21 +78,21 @@
     }).ToList();
 }
 
-<div class="container-fluid mt-4">
+<div class="container-fluid mt-4 portal-page portal-certificates-page">
 
-    <h2>Certificate Management</h2>
-
-    <p class="text-muted">
-        Search, filter, sort and group SSL/TLS certificate submissions.
-    </p>
-
-    @* Административни и клиентски действия *@
-    <div class="mb-4">
-        <a asp-controller="Certificates"
-           asp-action="Create"
-           class="btn btn-primary">
-            Upload Certificate
-        </a>
+    <div class="portal-page-heading">
+        <div>
+            <span class="portal-eyebrow">CERTIFICATE OPERATIONS</span>
+            <h2>Certificate Management</h2>
+            <p>Monitor submissions, validation periods, review outcomes and ownership.</p>
+        </div>
+        <div class="portal-page-action">
+            <a asp-controller="Certificates"
+               asp-action="Create"
+               class="btn btn-primary">
+                + Upload Certificate
+            </a>
+        </div>
     </div>
 
     @if (TempData["Success"] != null)
@@ -103,6 +103,7 @@
     }
 
     @* Общ GET формуляр - запазва всички критерии *@
+    <section class="portal-workspace" aria-label="Searchable records">
     <form id="certificateFilters"
           data-live-filters
           action="@Url.Action("Index", "Certificates", new { area = "" })"
@@ -184,7 +185,7 @@
         @* Адаптивен изглед без хоризонтално превъртане *@
         <div class="certificates-table-container">
 
-            <table class="table table-striped table-hover align-middle mb-0 certificates-table">
+            <table class="table table-striped table-hover align-middle mb-0 certificates-table portal-data-table">
 
                 <thead>
 
@@ -373,11 +374,11 @@
                             <tr class="certificate-row">
 
                                 <td data-label="Organization">
-                                    @certificate.Organization.Name
+                                    <span class="portal-entity-name">@certificate.Organization.Name</span>
                                 </td>
 
                                 <td data-label="Hostname">
-                                    @certificate.TargetHostname
+                                    <span class="portal-hostname">@certificate.TargetHostname</span>
                                 </td>
 
                                 <td data-label="Valid From">
@@ -517,4 +518,5 @@
         </div>
 
     </form>
+</section>
 </div>
