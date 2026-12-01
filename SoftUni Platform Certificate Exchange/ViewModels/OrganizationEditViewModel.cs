@@ -7,6 +7,9 @@ public class OrganizationEditViewModel
     // ID на организацията, която редактираме
     public int Id { get; set; }
 
+    // Версията при отваряне на формата.
+    public byte[]? RowVersion { get; set; }
+
     // Задължително име между 3 и 150 символа
     [Required(ErrorMessage = "Organization name is required.")]
     [StringLength(150, MinimumLength = 3)]
