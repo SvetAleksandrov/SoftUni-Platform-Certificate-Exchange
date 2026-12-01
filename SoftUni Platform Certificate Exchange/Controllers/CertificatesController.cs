@@ -880,15 +880,16 @@ public class CertificatesController : Controller
         if (id != model.Id)
             return BadRequest();
 
-        // Изискваме версията от първоначалната форма.
-        if (model.RowVersion is not { Length: 8 })
-            return BadRequest("Invalid or missing record version.");
-
         // Зареждаме разрешения за редакция сертификат
         var certificate = await FindEditableCertificateAsync(id);
 
         if (certificate == null)
             return NotFound();
+
+        // Изискваме версията от първоначалната форма.
+        if (model.RowVersion is not { Length: 8 })
+            return BadRequest("Invalid or missing record version.");
+
 
         // Не допускаме промяна след обработване
         if (certificate.Status != CertificateStatus.Draft &&
