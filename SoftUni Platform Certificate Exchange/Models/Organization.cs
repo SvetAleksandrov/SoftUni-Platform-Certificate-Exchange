@@ -13,4 +13,7 @@ public class Organization
     public string? RegistrationNumber { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    // SQL Server обновява версията автоматично.
+    public byte[] RowVersion { get; set; } = new byte[8];
 }
