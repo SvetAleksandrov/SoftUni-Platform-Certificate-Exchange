@@ -10,8 +10,10 @@ public sealed class VisualLayoutTests
     // първо да бъдат създадени на една и съща ОС/браузър.
     [Theory]
     [InlineData(1440, 900, "desktop")]
+    [InlineData(1280, 800, "compact-desktop")]
     [InlineData(768, 1024, "tablet")]
     [InlineData(390, 844, "mobile")]
+    [InlineData(320, 700, "small-mobile")]
     public async Task CertificateList_IsUsableAndCaptured(
         int width, int height, string label)
     {
@@ -29,11 +31,36 @@ public sealed class VisualLayoutTests
         Assert.True(await test.Page.Locator(
             "select[name='groupBy']").IsVisibleAsync());
 
-        // Широките таблици могат да скролват вътрешно; самата страница
-        // не трябва да излиза хоризонтално извън viewport.
+        // Нито страницата, нито контейнерът със сертификати
+        // трябва да изискват хоризонтален скрол.
         var pageOverflows = await test.Page.EvaluateAsync<bool>(
-            "() => document.documentElement.scrollWidth > window.innerWidth + 3");
+            "() => document.documentElement.scrollWidth > window.innerWidth + 2");
         Assert.False(pageOverflows);
+
+        var tableOverflows = await test.Page.Locator(
+            ".certificates-table-container").EvaluateAsync<bool>(
+                "(element) => element.scrollWidth > element.clientWidth + 2");
+        Assert.False(tableOverflows);
+
+        // Всичките 7 полета остават видими при всеки viewport.
+        var row = test.Page.Locator("tr.certificate-row").First;
+        foreach (var field in new[]
+        {
+            "Organization", "Hostname", "Valid From", "Valid To",
+            "Status", "Submitted At", "Actions"
+        })
+        {
+            Assert.True(await row.Locator($"td[data-label='{field}']")
+                .IsVisibleAsync(), $"Missing visible field: {field}");
+        }
+
+        // При тесен екран редовете стават карти, не широка таблица.
+        if (width < 1400)
+        {
+            var isCard = await row.EvaluateAsync<bool>(
+                "(element) => getComputedStyle(element).display === 'block'");
+            Assert.True(isCard);
+        }
 
         var directory = Path.Combine(
             AppContext.BaseDirectory, "VisualResults");
