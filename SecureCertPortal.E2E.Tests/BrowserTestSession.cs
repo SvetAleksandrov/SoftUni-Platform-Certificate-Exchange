@@ -147,6 +147,10 @@ public sealed class BrowserTestSession : IAsyncDisposable
                     StringComparison.OrdinalIgnoreCase) &&
                     Uri.TryCreate(header.Value.FirstOrDefault(),
                         UriKind.Absolute, out var redirect) &&
+                    // Root-relative redirects can be interpreted as file:// URIs.
+                    // Rewrite only real HTTP(S) redirects to the internal host.
+                    (redirect.Scheme == Uri.UriSchemeHttp ||
+                     redirect.Scheme == Uri.UriSchemeHttps) &&
                     redirect.IsLoopback)
                 {
                     var publicOrigin = $"{http.Request.Scheme}://{http.Request.Host}";
