@@ -140,6 +140,21 @@ public sealed class BrowserTestSession : IAsyncDisposable
                     StringComparison.OrdinalIgnoreCase))
                     continue;
 
+                // Cookie Authentication може да върне абсолютен redirect към
+                // https://localhost (адреса на TestServer). Браузърът обаче
+                // трябва да остане на реалния HTTPS proxy с произволния порт.
+                if (header.Key.Equals("Location",
+                    StringComparison.OrdinalIgnoreCase) &&
+                    Uri.TryCreate(header.Value.FirstOrDefault(),
+                        UriKind.Absolute, out var redirect) &&
+                    redirect.IsLoopback)
+                {
+                    var publicOrigin = $"{http.Request.Scheme}://{http.Request.Host}";
+                    http.Response.Headers.Location = publicOrigin +
+                        redirect.PathAndQuery + redirect.Fragment;
+                    continue;
+                }
+
                 http.Response.Headers[header.Key] = header.Value.ToArray();
             }
 
