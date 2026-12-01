@@ -181,16 +181,15 @@
             </div>
         </div>
 
-        @* Позволяваме хоризонтално превъртане на широката таблица *@
-        <div class="table-responsive">
+        @* Адаптивен изглед без хоризонтално превъртане *@
+        <div class="certificates-table-container">
 
-            <table class="table table-striped table-hover align-middle mb-0"
-                   style="min-width: 1350px;">
+            <table class="table table-striped table-hover align-middle mb-0 certificates-table">
 
                 <thead>
 
                     @* Първи ред - заглавия и сортиране *@
-                    <tr class="table-dark">
+                    <tr class="table-dark certificate-sort-header">
 
                         <th>
                             <button type="submit"
@@ -262,10 +261,10 @@
                     </tr>
 
                     @* Втори ред - Search и Date Filters *@
-                    <tr class="table-light">
+                    <tr class="table-light certificate-filter-header">
 
                         @* Organization Search *@
-                        <th>
+                        <th data-filter-label="Organization">
                             <input type="search"
                                    name="organizationSearch"
                                    value="@organizationSearch"
@@ -275,7 +274,7 @@
                         </th>
 
                         @* Hostname Search *@
-                        <th>
+                        <th data-filter-label="Hostname">
                             <input type="search"
                                    name="hostnameSearch"
                                    value="@hostnameSearch"
@@ -286,30 +285,28 @@
 
 
                         @* Valid From - една дата, автоматично филтриране *@
-                        <th>
+                        <th data-filter-label="Valid From">
                             <input type="date"
                                    name="validFromDate"
                                    value="@validFromDate"
                                    class="form-control form-control-sm"
-                                   style="min-width: 150px;"
                                    aria-label="Filter Valid From" />
                         </th>
 
 
 
                         @* Valid To - една дата, автоматично филтриране *@
-                        <th>
+                        <th data-filter-label="Valid To">
                             <input type="date"
                                    name="validToDate"
                                    value="@validToDate"
                                    class="form-control form-control-sm"
-                                   style="min-width: 150px;"
                                    aria-label="Filter Valid To" />
                         </th>
 
 
                         @* Status - избор от enum стойностите *@
-                        <th>
+                        <th data-filter-label="Status">
                             <select name="statusSearch"
                                     class="form-select form-select-sm"
                                     aria-label="Filter certificate status">
@@ -332,12 +329,11 @@
 
 
                         @* Submitted At - една дата, автоматично филтриране *@
-                        <th>
+                        <th data-filter-label="Submitted At">
                             <input type="date"
                                    name="submittedDate"
                                    value="@submittedDate"
                                    class="form-control form-control-sm"
-                                   style="min-width: 150px;"
                                    aria-label="Filter Submitted At" />
                         </th>
 
@@ -352,7 +348,7 @@
                     @* Няма резултати след филтриране *@
                     @if (!certificates.Any())
                     {
-                        <tr>
+                        <tr class="certificate-empty">
                             <td colspan="7" class="text-center py-4">
                                 No certificates match the selected filters.
                             </td>
@@ -364,7 +360,7 @@
                     {
                         @if (groupBy != "none")
                         {
-                            <tr class="table-secondary">
+                            <tr class="table-secondary certificate-group">
                                 <th colspan="7">
                                     @groupLabel — @group.Key
                                     (@group.Count())
@@ -374,25 +370,25 @@
 
                         @foreach (var certificate in group)
                         {
-                            <tr>
+                            <tr class="certificate-row">
 
-                                <td>
+                                <td data-label="Organization">
                                     @certificate.Organization.Name
                                 </td>
 
-                                <td>
+                                <td data-label="Hostname">
                                     @certificate.TargetHostname
                                 </td>
 
-                                <td>
+                                <td data-label="Valid From">
                                     @(certificate.NotBeforeUtc?.ToString("dd.MM.yyyy") ?? "N/A")
                                 </td>
 
-                                <td>
+                                <td data-label="Valid To">
                                     @(certificate.NotAfterUtc?.ToString("dd.MM.yyyy") ?? "N/A")
                                 </td>
 
-                                <td>
+                                <td data-label="Status">
                                     @switch (certificate.Status)
                                     {
                                         case CertificateStatus.Approved:
@@ -427,12 +423,12 @@
                                     }
                                 </td>
 
-                                <td>
+                                <td data-label="Submitted At">
                                     @certificate.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")
                                     <small class="text-muted">UTC</small>
                                 </td>
 
-                                <td>
+                                <td data-label="Actions">
                                     <a asp-controller="Certificates"
                                        asp-action="Details"
                                        asp-route-id="@certificate.Id"
@@ -452,7 +448,7 @@
 
         @* Навигация между страниците *@
         <div data-live-pagination
-             class="d-flex justify-content-end
+             class="certificates-pagination d-flex justify-content-end
             align-items-center gap-3
             bg-light border-top px-3 py-2">
 
