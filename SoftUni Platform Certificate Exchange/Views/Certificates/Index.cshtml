@@ -424,8 +424,10 @@
                                 </td>
 
                                 <td data-label="Submitted At">
-                                    @certificate.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")
-                                    <small class="text-muted">UTC</small>
+                                    <span>
+                                        @certificate.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")
+                                        <small class="text-muted">UTC</small>
+                                    </span>
                                 </td>
 
                                 <td data-label="Actions">
