@@ -115,6 +115,8 @@ public sealed class RealIdentityBrowserTests
 
         Assert.EndsWith("/Account/ChangePassword", test.Page.Url);
         await test.Page.GotoAsync(test.Url("/Certificates"));
+        // Изчакваме сървърния redirect преди проверката (без race condition).
+        await test.Page.WaitForURLAsync("**/Account/ChangePassword");
         Assert.EndsWith("/Account/ChangePassword", test.Page.Url);
     }
 

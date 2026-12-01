@@ -65,9 +65,20 @@ if (result.Succeeded)
     if (user.MustChangePassword)
         return RedirectToAction(nameof(ChangePassword));
 
-    // Връщаме потребителя към поисканата локална страница
-    if (Url.IsLocalUrl(returnUrl))
-        return LocalRedirect(returnUrl);
+    // Връщаме само към локален адрес; запазваме query string
+    // (например /Certificates?hostnameSearch=example.com).
+    if (!string.IsNullOrWhiteSpace(returnUrl))
+    {
+        var localUrl = Uri.UnescapeDataString(returnUrl);
+
+        // Проверяваме ОТНОВО след декодиране, за да избегнем
+        // open redirect през кодирани наклонени черти.
+        if (Url.IsLocalUrl(localUrl))
+        {
+            Response.Redirect(localUrl);
+            return new EmptyResult();
+        }
+    }
 
     // Стандартно пренасочване към Home
     return RedirectToAction("Index", "Home");
