@@ -306,13 +306,17 @@ public class OrganizationsController : Controller
         if (organization == null)
             return NotFound();
 
-        // Проверяваме за свързани сертификати и потребители
+        // Организация с потребители, сертификати или Audit история
+        // не може да бъде изтрита, дори сертификатите да са премахнати.
         ViewBag.HasDependencies =
             await _context.CertificateSubmissions
                 .AnyAsync(c => c.OrganizationId == id)
             ||
             await _context.Users
-                .AnyAsync(u => u.OrganizationId == id);
+                .AnyAsync(u => u.OrganizationId == id)
+            ||
+            await _context.CertificateAuditEvents
+                .AnyAsync(e => e.OrganizationId == id);
 
         return View(organization);
     }
@@ -336,10 +340,15 @@ public class OrganizationsController : Controller
         var hasUsers = await _context.Users
             .AnyAsync(u => u.OrganizationId == id);
 
-        if (hasCertificates || hasUsers)
+        // Audit събитието остава и след изтриване на сертификата.
+        // Не позволяваме да се загуби информацията за организацията.
+        var hasAuditHistory = await _context.CertificateAuditEvents
+            .AnyAsync(e => e.OrganizationId == id);
+
+        if (hasCertificates || hasUsers || hasAuditHistory)
         {
             TempData["Error"] =
-                "Organization has related users or certificates.";
+                "Organization has related users, certificates or audit history.";
 
             return RedirectToAction(nameof(Delete), new { id });
         }

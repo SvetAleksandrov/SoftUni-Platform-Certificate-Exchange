@@ -438,12 +438,16 @@ public class UsersController : Controller
         // Не прехвърляме потребител с вече подадени сертификати
         // към друга организация
         if (user.OrganizationId != model.OrganizationId &&
-            await _context.CertificateSubmissions.AnyAsync(
-                c => c.UploadedByUserId == user.Id))
+            (await _context.CertificateSubmissions.AnyAsync(
+                c => c.UploadedByUserId == user.Id)
+             || await _context.CertificateAuditEvents.AnyAsync(
+                e => e.PerformedByUserId == user.Id)))
         {
+            // След изтрит сертификат Audit историята остава.
+            // Смяната на организацията би променила контекста на действията.
             ModelState.AddModelError(
                 nameof(model.OrganizationId),
-                "Cannot change organization after certificate submissions.");
+                "Cannot change organization after certificate or audit history exists.");
 
             await LoadOrganizationsAsync();
             return View(model);
@@ -528,6 +532,10 @@ public class UsersController : Controller
         bool hasReviews = await _context.CertificateReviews
             .AnyAsync(r => r.ReviewedByUserId == user.Id);
 
+        // Audit събитията се запазват и след премахване на сертификата.
+        bool hasAuditHistory = await _context.CertificateAuditEvents
+            .AnyAsync(e => e.PerformedByUserId == user.Id);
+
         // Зареждаме името на организацията
         string organizationName = "N/A";
 
@@ -545,7 +553,7 @@ public class UsersController : Controller
             FullName = $"{user.FirstName} {user.LastName}",
             Email = user.Email ?? "",
             OrganizationName = organizationName,
-            HasCertificateHistory = hasSubmissions || hasReviews
+            HasCertificateHistory = hasSubmissions || hasReviews || hasAuditHistory
         };
 
         return View(model);
@@ -575,10 +583,15 @@ public class UsersController : Controller
         bool hasReviews = await _context.CertificateReviews
             .AnyAsync(r => r.ReviewedByUserId == user.Id);
 
-        if (hasSubmissions || hasReviews)
+        // Отказваме и директен POST Delete, когато Audit историята
+        // сочи към този потребител, независимо дали сертификатът съществува.
+        bool hasAuditHistory = await _context.CertificateAuditEvents
+            .AnyAsync(e => e.PerformedByUserId == user.Id);
+
+        if (hasSubmissions || hasReviews || hasAuditHistory)
         {
             TempData["Error"] =
-                "User cannot be deleted because certificate history exists.";
+                "User cannot be deleted because certificate or audit history exists.";
 
             return RedirectToAction(nameof(Index));
         }
