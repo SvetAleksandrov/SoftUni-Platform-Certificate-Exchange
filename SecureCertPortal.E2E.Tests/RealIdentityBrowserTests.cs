@@ -22,7 +22,7 @@ public sealed class RealIdentityBrowserTests
     public async Task InvalidCredentials_DoNotIssueIdentityCookie()
     {
         await using var test = await BrowserTestSession.StartWithRealIdentityAsync();
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.ClientEmail, "IncorrectPassword123!");
 
         Assert.Contains("/Account/Login", test.Page.Url);
@@ -35,7 +35,7 @@ public sealed class RealIdentityBrowserTests
     public async Task RealClientCookie_SeesOwnCertificates_ButNotOtherTenantOrAdmin()
     {
         await using var test = await BrowserTestSession.StartWithRealIdentityAsync();
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.ClientEmail, RealIdentityWebFactory.Password);
 
         await test.Page.WaitForURLAsync("**/");
@@ -59,7 +59,7 @@ public sealed class RealIdentityBrowserTests
     public async Task RealAdminCookie_GrantsAdminPages_LogoutRevokesAccess()
     {
         await using var test = await BrowserTestSession.StartWithRealIdentityAsync();
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.AdminEmail, RealIdentityWebFactory.Password);
 
         await test.Page.WaitForURLAsync("**/");
@@ -82,7 +82,7 @@ public sealed class RealIdentityBrowserTests
     public async Task FirstLogin_CannotBypassPasswordChangeByTypingProtectedUrl()
     {
         await using var test = await BrowserTestSession.StartWithRealIdentityAsync();
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.FirstLoginEmail,
             RealIdentityWebFactory.Password);
 
@@ -103,7 +103,7 @@ public sealed class RealIdentityBrowserTests
     public async Task FirstLogin_WrongCurrentPassword_KeepsAccountRestricted()
     {
         await using var test = await BrowserTestSession.StartWithRealIdentityAsync();
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.FirstLoginEmail,
             RealIdentityWebFactory.Password);
         await test.Page.WaitForURLAsync("**/Account/ChangePassword");
@@ -122,7 +122,7 @@ public sealed class RealIdentityBrowserTests
     public async Task FirstLogin_ChangesPassword_RefreshesCookie_OldPasswordStopsWorking()
     {
         await using var test = await BrowserTestSession.StartWithRealIdentityAsync();
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.FirstLoginEmail,
             RealIdentityWebFactory.Password);
         await test.Page.WaitForURLAsync("**/Account/ChangePassword");
@@ -143,7 +143,7 @@ public sealed class RealIdentityBrowserTests
         await test.Page.WaitForURLAsync("**/");
         await test.Page.GotoAsync(test.Url("/Account/Login"));
 
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.FirstLoginEmail,
             RealIdentityWebFactory.Password);
         Assert.Contains("/Account/Login", test.Page.Url);
@@ -151,7 +151,7 @@ public sealed class RealIdentityBrowserTests
             .IsVisibleAsync());
 
         // Новата парола води директно към Home, а не обратно към ChangePassword.
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.FirstLoginEmail,
             RealIdentityWebFactory.NewPassword);
         await test.Page.WaitForURLAsync("**/");
@@ -164,7 +164,7 @@ public sealed class RealIdentityBrowserTests
     public async Task FirstLogin_CanLogoutWithoutChangingPassword()
     {
         await using var test = await BrowserTestSession.StartWithRealIdentityAsync();
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.FirstLoginEmail,
             RealIdentityWebFactory.Password);
         await test.Page.WaitForURLAsync("**/Account/ChangePassword");
@@ -185,7 +185,7 @@ public sealed class RealIdentityBrowserTests
         await test.Page.GotoAsync(test.Url(
             "/Account/Login?returnUrl=%2FCertificates%3FhostnameSearch%3Didentity.alpha.test"));
 
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.ClientEmail, RealIdentityWebFactory.Password);
         await test.Page.WaitForURLAsync("**/Certificates?hostnameSearch=identity.alpha.test");
 
@@ -201,7 +201,7 @@ public sealed class RealIdentityBrowserTests
         await test.Page.GotoAsync(test.Url(
             "/Account/Login?returnUrl=https%3A%2F%2Fexample.com%2Fbad"));
 
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.ClientEmail, RealIdentityWebFactory.Password);
         await test.Page.WaitForURLAsync("**/");
 
@@ -214,7 +214,7 @@ public sealed class RealIdentityBrowserTests
     public async Task AuthenticatedLogout_WithoutCsrfToken_IsRejectedAndCookiePersists()
     {
         await using var test = await BrowserTestSession.StartWithRealIdentityAsync();
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.ClientEmail, RealIdentityWebFactory.Password);
         await test.Page.WaitForURLAsync("**/");
 
@@ -237,7 +237,7 @@ public sealed class RealIdentityBrowserTests
     {
         await using var test = await BrowserTestSession.StartWithRealIdentityAsync(
             shortSession: true);
-        await EnterCredentialsAsync(test.Page,
+        await EnterCredentialsAsync(test,
             RealIdentityWebFactory.ClientEmail, RealIdentityWebFactory.Password);
         await test.Page.WaitForURLAsync("**/");
 
@@ -250,8 +250,16 @@ public sealed class RealIdentityBrowserTests
     }
 
     private static async Task EnterCredentialsAsync(
-        IPage page, string email, string password)
+        BrowserTestSession test, string email, string password)
     {
+        var page = test.Page;
+
+        // Нов браузър започва от about:blank. Първо отваряме
+        // истинската MVC Login форма с Anti-Forgery token.
+        // Не променяме URL-а при тестовете за returnUrl.
+        if (page.Url == "about:blank")
+            await page.GotoAsync(test.Url("/Account/Login"));
+
         await page.Locator("input[name='Email']").FillAsync(email);
         await page.Locator("input[name='Password']").FillAsync(password);
         await page.GetByRole(AriaRole.Button,
