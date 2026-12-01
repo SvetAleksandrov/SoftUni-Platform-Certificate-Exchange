@@ -56,9 +56,25 @@
 
                 <dt class="col-sm-4">Status</dt>
                 <dd class="col-sm-8">
-                    <span class="badge bg-primary">
-                        @Model.Status
-                    </span>
+                    @* Цветът следва реалния статус на сертификата. *@
+                    @switch (Model.Status)
+                    {
+                        case CertificateStatus.Approved:
+                            <span class="badge bg-success portal-status-badge">Approved</span>
+                            break;
+                        case CertificateStatus.Rejected:
+                            <span class="badge bg-danger portal-status-badge">Rejected</span>
+                            break;
+                        case CertificateStatus.UnderReview:
+                            <span class="badge bg-info portal-status-badge">Under Review</span>
+                            break;
+                        case CertificateStatus.Submitted:
+                            <span class="badge bg-primary portal-status-badge">Submitted</span>
+                            break;
+                        default:
+                            <span class="badge bg-secondary portal-status-badge">Draft</span>
+                            break;
+                    }
                 </dd>
 
                 <dt class="col-sm-4">Description</dt>
