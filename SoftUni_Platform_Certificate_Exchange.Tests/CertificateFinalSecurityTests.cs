@@ -31,44 +31,14 @@ public class CertificateFinalSecurityTests
         return client;
     }
 
-    // Взимаме реален CSRF token от позволена HTML форма
-    private static async Task<string> GetToken(
-        HttpClient client, string path)
-    {
-        var response = await client.GetAsync(path);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    // Използваме общия HTTP helper, който подава и hidden RowVersion.
+    private static Task<string> GetToken(HttpClient client, string path) =>
+        PortalTestHttp.Token(client, path);
 
-        var html = await response.Content.ReadAsStringAsync();
-
-        var match = Regex.Match(
-            html,
-            @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
-
-        Assert.True(match.Success, "CSRF token not found.");
-
-        return WebUtility.HtmlDecode(match.Groups[1].Value);
-    }
-
-    // Изпращаме POST с валиден CSRF token
     private static Task<HttpResponseMessage> Post(
-        HttpClient client,
-        string path,
-        string token,
-        params (string Key, string Value)[] fields)
-    {
-        var data = new List<KeyValuePair<string, string>>
-        {
-            new("__RequestVerificationToken", token)
-        };
-
-        data.AddRange(fields.Select(x =>
-            new KeyValuePair<string, string>(
-                x.Key, x.Value)));
-
-        return client.PostAsync(
-            path,
-            new FormUrlEncodedContent(data));
-    }
+        HttpClient client, string path, string token,
+        params (string Key, string Value)[] fields) =>
+        PortalTestHttp.Post(client, path, token, fields);
 
     // Клиент A не може да редактира чужд сертификат
     [Fact]
