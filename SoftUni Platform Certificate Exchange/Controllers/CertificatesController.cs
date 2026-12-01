@@ -2,6 +2,7 @@
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SoftUni_Platform_Certificate_Exchange.Data;
 using Microsoft.AspNetCore.Identity;
@@ -661,6 +662,28 @@ public class CertificatesController : Controller
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
+        // SQL транзакция: или записваме статуса, решението и Audit заедно,
+        // или не записваме нищо. Това е важно при двама Admin едновременно.
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        // Атомарна промяна: само първата заявка може да премине
+        // Submitted / UnderReview -> Approved / Rejected.
+        // ExecuteUpdateAsync изпълнява UPDATE директно в SQL, с условие
+        // за стария статус. Втората заявка ще засегне 0 реда.
+        var newStatus = _reviewRules.GetResultingStatus(model.Decision!.Value);
+        var claimedRows = await _context.CertificateSubmissions
+            .Where(c => c.Id == id &&
+                (c.Status == CertificateStatus.Submitted ||
+                 c.Status == CertificateStatus.UnderReview))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(c => c.Status, newStatus));
+
+        if (claimedRows != 1)
+        {
+            await transaction.RollbackAsync();
+            return Conflict("Certificate has already been processed.");
+        }
+
         // Създаваме записа за одобрение или отказ
         var review = new CertificateReview
         {
@@ -670,10 +693,6 @@ public class CertificatesController : Controller
             Comment = model.Comment?.Trim(),
             ReviewedAtUtc = DateTime.UtcNow
         };
-
-
-        // Добавяме решението в базата
-        _context.CertificateReviews.Add(review);
 
         // Записваме история на одобрението или отказа
         var auditEvent = new CertificateAuditEvent
@@ -692,15 +711,25 @@ public class CertificatesController : Controller
             CreatedAtUtc = DateTime.UtcNow
         };
 
-        // Добавяме Audit събитието към базата
+        _context.CertificateReviews.Add(review);
         _context.CertificateAuditEvents.Add(auditEvent);
 
-        // Определяме новия статус според решението на Admin
-        certificate.Status = _reviewRules.GetResultingStatus(
-            model.Decision!.Value);
-
-        // Записваме решението, новия статус и Audit историята заедно
-        await _context.SaveChangesAsync();
+        try
+        {
+            // След успешния UPDATE добавяме Review и Audit в същата транзакция.
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            // Допълнителна защита от уникалния SQL Server индекс.
+            // Rollback отменя и статуса, и евентуални други промени.
+            await transaction.RollbackAsync();
+            _logger.LogInformation(
+                "Concurrent review rejected for certificate {CertificateId}", id);
+            return Conflict("A review already exists.");
+        }
 
         // Връщаме потребителя към детайлите на сертификата
         return RedirectToAction(
