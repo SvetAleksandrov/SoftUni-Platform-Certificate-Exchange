@@ -102,6 +102,44 @@ public sealed class BrowserWorkflowTests
         Assert.Contains("groupBy=status", test.Page.Url);
     }
 
+    [Theory]
+    [InlineData(390, 844)]
+    [InlineData(768, 1024)]
+    public async Task Certificates_ResponsiveCards_PreserveFilteringGroupingAndSort(
+        int width, int height)
+    {
+        await using var test = await BrowserTestSession.StartAsync(
+            "admin", width, height);
+        await test.Page.GotoAsync(test.Url("/Certificates"));
+
+        var input = test.Page.Locator("input[name='hostnameSearch']");
+        await input.FillAsync("api.alpha.test");
+        await test.Page.WaitForURLAsync("**hostnameSearch=api.alpha.test*");
+        await test.Page.Locator("tr.certificate-row").GetByText(
+            "api.alpha.test").WaitForAsync();
+        Assert.Equal(1, await test.Page.Locator("tr.certificate-row").CountAsync());
+
+        await test.Page.Locator("select[name='groupBy']")
+            .SelectOptionAsync("status");
+        await test.Page.WaitForURLAsync("**groupBy=status*");
+        Assert.True(await test.Page.Locator("tr.certificate-group")
+            .First.IsVisibleAsync());
+
+        await test.Page.GetByRole(AriaRole.Button, new() { Name = "Hostname" })
+            .ClickAsync();
+        await test.Page.WaitForURLAsync("**sort=hostname_*");
+
+        // Live Search не трябва да връща стария хоризонтален scroll.
+        var overflows = await test.Page.Locator(
+            ".certificates-table-container").EvaluateAsync<bool>(
+            "(element) => element.scrollWidth > element.clientWidth + 2");
+        Assert.False(overflows);
+
+        await test.Page.GetByRole(AriaRole.Link, new() { Name = "Reset" })
+            .ClickAsync();
+        Assert.True(await test.Page.Locator("tr.certificate-row").CountAsync() >= 2);
+    }
+
     [Fact]
     public async Task OrganizationForm_CreatesRecordInDatabaseAndAfterRefresh()
     {
